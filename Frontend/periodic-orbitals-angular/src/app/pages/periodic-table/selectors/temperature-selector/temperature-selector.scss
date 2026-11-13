@@ -5,6 +5,8 @@
   overflow: visible;
   justify-content: space-between;
   box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   padding-top: 0.5rem;
   padding-bottom: 1rem;
 
@@ -13,17 +15,18 @@
     width: 80%;
     box-sizing: border-box;
     --mat-slider-handle-color: #d9e3fc !important;
-    --mat-slider-active-track-color: #233970 !important;
+    --mat-slider-active-track-color: #88bff2 !important;
     --mat-slider-focus-handle-color: #d9e3fc !important;
-    --mat-slider-inactive-track-color: #3a3f52 !important;
+    --mat-slider-inactive-track-color: #34343d !important;
   }
 }
 
 .valor__temperatura {
-  color: #ededed;
+  color: #f1f1f2;
   display: flex;
   align-items: center;
   font-size: 3rem;
+  font-weight: 400;
   justify-content: center;
   gap: 0.25rem;
 }
@@ -57,11 +60,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 11px;
-  color: #696a76;
+  font-size: 0.75rem;
+  color: #777985;
   width: 80%;
   padding-bottom: 1rem;
-  font: 1rem;
 }
 
 .botao__reset {
@@ -72,6 +74,8 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  color: #777985;
+  transition: color 0.2s ease;
 
   // Angular Material 15+ usa este CSS var pro tamanho do touch target
   --mdc-icon-button-state-layer-size: 20px;
@@ -83,7 +87,7 @@
     line-height: 18px;
 
     &:hover {
-      color: #ededed;
+      color: #f1f1f2;
     }
   }
 }

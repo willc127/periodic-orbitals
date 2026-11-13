@@ -20,4 +20,16 @@ describe('SelectorsComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('should emit the element category while hovering over a selector', () => {
+    const hoverCategoria = jasmine.createSpy('hoverCategoria');
+    component.hoverCategoria.subscribe(hoverCategoria);
+
+    const lanthanideSelector = fixture.nativeElement.querySelectorAll('.button-selector')[3] as HTMLButtonElement;
+    lanthanideSelector.dispatchEvent(new Event('mouseenter'));
+    expect(hoverCategoria).toHaveBeenCalledWith('Lanthanide');
+
+    lanthanideSelector.dispatchEvent(new Event('mouseleave'));
+    expect(hoverCategoria).toHaveBeenCalledWith(null);
+  });
 });

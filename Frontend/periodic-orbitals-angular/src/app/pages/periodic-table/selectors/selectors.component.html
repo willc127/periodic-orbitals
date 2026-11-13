@@ -2,6 +2,8 @@
   @for (elem of listaEsquerda; track elem) {
     <button class="button-selector"
     [style.border-color]="elem.cor"
+    (mouseenter)="hoverCategoria.emit(elem.classe)"
+    (mouseleave)="hoverCategoria.emit(null)"
     mat-flat-button>
 <span class="dot" [style.background-color]="elem.cor"></span>
 {{ elem.tipo }}
@@ -13,6 +15,8 @@
   @for (elem of listaDireita; track elem) {
     <button class="button-selector"
     [style.border-color]="elem.cor"
+    (mouseenter)="hoverCategoria.emit(elem.classe)"
+    (mouseleave)="hoverCategoria.emit(null)"
     mat-flat-button>
 
         <span class="dot" [style.background-color]="elem.cor"></span>

@@ -24,6 +24,7 @@ type EstadoFisico = 'solido' | 'liquido' | 'gasoso' | 'desconhecido';
 })
 export class PeriodicTable implements OnInit, AfterViewInit {
   elements: IElement[] = [];
+  categoriaEmDestaque = signal<string | null>(null);
 
   // ── Signal de estado de carregamento ──────────────────────
   loading = signal(false);

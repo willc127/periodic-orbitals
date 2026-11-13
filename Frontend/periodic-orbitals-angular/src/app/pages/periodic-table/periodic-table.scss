@@ -112,6 +112,19 @@
   }
 }
 
+.periodic-table[data-destaque-categoria="Alkali-Metal"] .element:not(.Alkali-Metal),
+.periodic-table[data-destaque-categoria="Alkaline-Earth-Metal"] .element:not(.Alkaline-Earth-Metal),
+.periodic-table[data-destaque-categoria="Transition-Metal"] .element:not(.Transition-Metal),
+.periodic-table[data-destaque-categoria="Lanthanide"] .element:not(.Lanthanide),
+.periodic-table[data-destaque-categoria="Actinide"] .element:not(.Actinide),
+.periodic-table[data-destaque-categoria="Metalloid"] .element:not(.Metalloid),
+.periodic-table[data-destaque-categoria="Poor-Metal"] .element:not(.Poor-Metal),
+.periodic-table[data-destaque-categoria="Nonmetal"] .element:not(.Nonmetal):not(.Hydrogen),
+.periodic-table[data-destaque-categoria="Halogen"] .element:not(.Halogen),
+.periodic-table[data-destaque-categoria="Noble-Gas"] .element:not(.Noble-Gas) {
+  filter: grayscale(1);
+}
+
 /* Classes para cada tipo de elemento */
 .Hydrogen {
   background: #a8d8ea;
