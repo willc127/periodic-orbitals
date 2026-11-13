@@ -1,4 +1,5 @@
-export type SimboloElemento = 'H' | 'C' | 'N' | 'O' | 'F' | 'P' | 'S' | 'Cl' | 'Br' | 'I';
+/** Símbolo químico (H, C, Fe...). Qualquer um dos 118 elementos de `ELEMENTOS` é aceito. */
+export type SimboloElemento = string;
 
 export type OrdemLigacao = 1 | 2 | 3;
 
@@ -39,12 +40,17 @@ export type ResultadoEdicao =
 
 export type ModoVisualizacao = '2d' | '3d';
 export type EstiloMolecular = 'bola-e-vareta' | 'vareta' | 'espaco-preenchido';
-export type Ferramenta = 'desenhar' | 'mover' | 'apagar';
+export type Ferramenta = 'desenhar' | 'mover' | 'apagar' | 'modelo';
+/** Como a molécula é desenhada no editor 2D. */
+export type EstiloDesenho2D = 'bolas' | 'esqueletico';
 
 export interface DadosElemento {
   readonly simbolo: SimboloElemento;
   readonly nome: string;
   readonly numeroAtomico: number;
+  /** Posição na tabela periódica (coluna 1–18; linha 1–7, 9 = lantanídeos, 10 = actinídeos). */
+  readonly colunaTabela: number;
+  readonly linhaTabela: number;
   /** g/mol */
   readonly massaAtomica: number;
   readonly cor: string;

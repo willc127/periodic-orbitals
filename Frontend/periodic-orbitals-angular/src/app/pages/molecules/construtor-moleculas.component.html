@@ -21,21 +21,30 @@
         <section class="grupo">
           <h2>Elemento</h2>
           <div class="paleta">
-            @for (e of elementos; track e.simbolo) {
+            @for (s of paleta(); track s) {
               <button
                 type="button"
                 class="elemento"
-                [class.ativo]="elementoSelecionado() === e.simbolo"
-                [attr.aria-pressed]="elementoSelecionado() === e.simbolo"
-                [attr.aria-label]="e.nome"
-                [title]="e.nome"
-                [style.background]="gradienteCss(e.cor)"
-                [style.color]="corTextoSobre(e.cor)"
-                (click)="elementoSelecionado.set(e.simbolo)"
+                [class.ativo]="elementoSelecionado() === s && ferramenta() !== 'modelo'"
+                [attr.aria-pressed]="elementoSelecionado() === s"
+                [attr.aria-label]="dadosElemento[s].nome"
+                [title]="dadosElemento[s].nome"
+                [style.background]="gradienteCss(dadosElemento[s].cor)"
+                [style.color]="corTextoSobre(dadosElemento[s].cor)"
+                (click)="escolherElemento(s)"
               >
-                {{ e.simbolo }}
+                {{ s }}
               </button>
             }
+            <button
+              type="button"
+              class="elemento mais"
+              aria-label="Outros elementos: abrir a tabela periódica"
+              title="Outros elementos"
+              (click)="tabelaAberta.set(true)"
+            >
+              +
+            </button>
           </div>
           <p class="legenda">{{ nomeElemento() }}</p>
         </section>
@@ -71,6 +80,7 @@
               </button>
             }
           </div>
+          <p class="legenda">Clicar numa ligação do desenho aplica esta ordem.</p>
         </section>
 
         <section class="grupo">
@@ -81,12 +91,79 @@
                 type="button"
                 [class.ativo]="ferramenta() === f.valor"
                 [attr.aria-pressed]="ferramenta() === f.valor"
-                (click)="ferramenta.set(f.valor)"
+                (click)="escolherFerramenta(f.valor)"
               >
                 {{ f.rotulo }}<kbd>{{ f.tecla }}</kbd>
               </button>
             }
           </div>
+        </section>
+
+        <section class="grupo">
+          <h2>Visual do desenho</h2>
+          <div class="segmentado dois" role="group" aria-label="Estilo do desenho 2D">
+            <button type="button" [class.ativo]="estilo2d() === 'bolas'" [attr.aria-pressed]="estilo2d() === 'bolas'" (click)="estilo2d.set('bolas')">
+              Bolas
+            </button>
+            <button
+              type="button"
+              [class.ativo]="estilo2d() === 'esqueletico'"
+              [attr.aria-pressed]="estilo2d() === 'esqueletico'"
+              title="Só varetas, ligações duplas e triplas e os símbolos dos elementos que não são C nem H"
+              (click)="estilo2d.set('esqueletico')"
+            >
+              Esquelético
+            </button>
+          </div>
+          <label class="opcao">
+            <input type="checkbox" [checked]="mostrarGrade()" (change)="mostrarGrade.set($any($event.target).checked)" />
+            Grade hexagonal
+          </label>
+          <label class="opcao">
+            <input type="checkbox" [checked]="encaixarNaGrade()" (change)="encaixarNaGrade.set($any($event.target).checked)" />
+            Encaixar átomos na grade
+          </label>
+        </section>
+
+        <section class="grupo">
+          <h2>Anéis e polígonos</h2>
+          <div class="atalhos">
+            @for (m of modelosAneis; track m.id) {
+              <button
+                type="button"
+                [class.ativo]="modeloAtualId() === m.id"
+                [attr.aria-pressed]="modeloAtualId() === m.id"
+                [title]="m.nome"
+                (click)="escolherModelo(m)"
+              >
+                {{ m.rotulo }}
+              </button>
+            }
+          </div>
+        </section>
+
+        <section class="grupo">
+          <h2>Grupos funcionais</h2>
+          <div class="atalhos">
+            @for (m of modelosGrupos; track m.id) {
+              <button
+                type="button"
+                [class.ativo]="modeloAtualId() === m.id"
+                [attr.aria-pressed]="modeloAtualId() === m.id"
+                [title]="m.nome"
+                (click)="escolherModelo(m)"
+              >
+                {{ m.rotulo }}
+              </button>
+            }
+          </div>
+          <p class="legenda">
+            @if (modeloSelecionado(); as m) {
+              {{ m.nome }}. Clique num átomo para ligar ou no vazio para soltar. Esc cancela.
+            } @else {
+              Escolha um atalho e clique no desenho.
+            }
+          </p>
         </section>
 
         <section class="grupo">
@@ -136,6 +213,18 @@
           </label>
           <button type="button" class="largo" (click)="enquadrar()">Enquadrar molécula</button>
         </section>
+
+        <section class="grupo">
+          <h2>Geometria</h2>
+          <button type="button" class="largo" (click)="otimizar()" [disabled]="vazia()">Otimizar geometria</button>
+          <button type="button" class="largo" (click)="restaurarGeometria()" [disabled]="!temGeometriaManual()">
+            Voltar à geometria automática
+          </button>
+          @if (mensagemOtimizacao(); as m) {
+            <p class="legenda">{{ m }}</p>
+          }
+          <p class="legenda">Valências abertas são completadas com H no 3D.</p>
+        </section>
       }
     </aside>
 
@@ -146,13 +235,17 @@
           [ferramenta]="ferramenta()"
           [elementoSelecionado]="elementoSelecionado()"
           [ordemSelecionada]="ordemSelecionada()"
+          [estilo]="estilo2d()"
+          [mostrarGrade]="mostrarGrade()"
+          [encaixarNaGrade]="encaixarNaGrade()"
+          [modelo]="modeloSelecionado()"
           (inicioEdicao)="registrarHistorico()"
           (moleculaChange)="aoAlterar($event)"
           (aviso)="avisar($event)"
         />
       } @else {
         <app-visualizador-3d
-          [molecula]="molecula()"
+          [molecula]="moleculaDoVisualizador()"
           [geometria]="geometria()"
           [estilo]="estilo()"
           [mostrarHidrogenios]="mostrarHidrogenios()"
@@ -175,6 +268,9 @@
               <span>{{ item.simbolo }}@if (item.quantidade > 1) {<sub>{{ item.quantidade }}</sub>}</span>
             }
           </p>
+          @if (resumo().hidrogeniosFaltantes > 0) {
+            <p class="legenda">Inclui {{ resumo().hidrogeniosFaltantes }} H implícito(s).</p>
+          }
         }
       </section>
 
@@ -184,7 +280,7 @@
           <dd>{{ massa().toFixed(3) }} g/mol</dd>
         </div>
         <div>
-          <dt>Átomos</dt>
+          <dt>Átomos desenhados</dt>
           <dd>{{ molecula().atomos.length }}</dd>
         </div>
         <div>
@@ -192,6 +288,12 @@
           <dd>{{ molecula().ligacoes.length }}</dd>
         </div>
       </dl>
+
+      @if (urlPubChem(); as url) {
+        <a class="botao-link" [href]="url" target="_blank" rel="noopener noreferrer">Buscar no PubChem</a>
+      } @else {
+        <button type="button" class="botao-link" disabled>Buscar no PubChem</button>
+      }
 
       <section class="grupo">
         <h2>Valências</h2>
@@ -204,24 +306,136 @@
             {{ resumo().atomosComValenciaAberta }}
             {{ resumo().atomosComValenciaAberta === 1 ? 'átomo com valência aberta' : 'átomos com valência aberta' }}.
             @if (resumo().hidrogeniosFaltantes > 0) {
-              Faltam {{ resumo().hidrogeniosFaltantes }} H para completar.
+              Faltam {{ resumo().hidrogeniosFaltantes }} H (contados como implícitos).
             }
           </p>
         }
       </section>
 
+      <section class="grupo">
+        <h2>SMILES</h2>
+        <div class="linha-smiles">
+          <input
+            type="text"
+            class="campo"
+            placeholder="Cole um SMILES, ex.: CC(=O)O"
+            aria-label="SMILES para importar"
+            spellcheck="false"
+            autocomplete="off"
+            [value]="smilesEntrada()"
+            (input)="aoEditarSmiles($event)"
+            (keydown.enter)="importarSmiles()"
+          />
+          <button type="button" (click)="importarSmiles()" [disabled]="!smilesEntrada().trim()">Importar</button>
+        </div>
+        @if (erroImportacao(); as erro) {
+          <p class="erro" role="alert">{{ erro }}</p>
+        }
+        @if (!vazia()) {
+          <p class="smiles-atual" title="SMILES da molécula desenhada">{{ smiles() }}</p>
+          <div class="par">
+            <button type="button" class="pequeno" (click)="copiarSmiles()">Copiar</button>
+            <button type="button" class="pequeno" (click)="baixarSmiles()">Baixar .smi</button>
+          </div>
+        }
+      </section>
+
+      <section class="grupo">
+        <h2>Arquivos</h2>
+        <label class="arquivo">
+          <input type="file" accept=".xyz,.txt" (change)="importarArquivo($event)" />
+          Importar arquivo XYZ
+        </label>
+        <div class="par">
+          <button type="button" class="pequeno" (click)="baixarXyz()" [disabled]="vazia()">Baixar .xyz</button>
+          <button type="button" class="pequeno" (click)="baixarMol()" [disabled]="vazia()">Baixar .mol</button>
+        </div>
+        <button type="button" class="largo" (click)="baixarPdb()" [disabled]="vazia()" title="Formato PDB, que o QuteMol abre">
+          Exportar para o QuteMol (.pdb)
+        </button>
+      </section>
+
+      <section class="grupo">
+        <h2>Imagem PNG</h2>
+        <div class="segmentado tres" role="group" aria-label="Fundo da imagem">
+          @for (f of fundos; track f.valor) {
+            <button
+              type="button"
+              [class.ativo]="fundoImagem() === f.valor"
+              [attr.aria-pressed]="fundoImagem() === f.valor"
+              (click)="fundoImagem.set(f.valor)"
+            >
+              {{ f.rotulo }}
+            </button>
+          }
+        </div>
+        <label class="opcao">
+          Resolução
+          <select class="campo-select" [value]="escalaImagem()" (change)="escalaImagem.set(+$any($event.target).value)">
+            @for (e of escalas; track e) {
+              <option [value]="e" [selected]="e === escalaImagem()">{{ e }}×</option>
+            }
+          </select>
+        </label>
+        <button type="button" class="largo" (click)="baixarPng()" [disabled]="vazia() || gerandoImagem()">
+          {{ gerandoImagem() ? 'Gerando…' : 'Baixar PNG (' + (modo() === '3d' ? '3D' : '2D') + ')' }}
+        </button>
+      </section>
+
+      <p class="sugestao">
+        @if (moleculaComplexa()) {
+          Esta molécula é grande ({{ atomosPesados() }} átomos pesados). Para otimização e edição de qualidade, use o
+          <a href="https://avogadro.cc" target="_blank" rel="noopener noreferrer">Avogadro</a>.
+        } @else {
+          Para moléculas muito complexas, use o
+          <a href="https://avogadro.cc" target="_blank" rel="noopener noreferrer">Avogadro</a>.
+        }
+        Para renderizações mais estilizadas, abra o arquivo .pdb no
+        <a href="https://qutemol.sourceforge.net" target="_blank" rel="noopener noreferrer">QuteMol</a>.
+      </p>
+
+      <details class="detalhes">
+        <summary>Teoria VSEPR</summary>
+        <p>
+          A teoria VSEPR (repulsão dos pares de elétrons da camada de valência) diz que os pares de elétrons em volta de
+          um átomo central se repelem e ficam o mais afastados possível. A geometria depende do número de domínios
+          eletrônicos: cada ligação (simples, dupla ou tripla) ou par livre conta como um domínio.
+        </p>
+        <ul class="vsepr">
+          <li><strong>2 domínios:</strong> linear, 180° (CO₂, etino)</li>
+          <li><strong>3 domínios:</strong> trigonal plana, 120° (eteno, benzeno)</li>
+          <li><strong>4 domínios:</strong> tetraédrica, ≈109,5° (CH₄)</li>
+          <li><strong>4 com 1 par livre:</strong> piramidal, ≈107° (NH₃)</li>
+          <li><strong>4 com 2 pares livres:</strong> angular, ≈104,5° (H₂O)</li>
+        </ul>
+        <p>
+          O 3D deste construtor usa essas regras para estimar a geometria. O botão “Otimizar geometria” refina o
+          resultado com um campo de força simplificado; para valores precisos, use um programa como o Avogadro.
+        </p>
+      </details>
+
       @if (modo() === '2d') {
-        <section class="grupo dicas">
-          <h2>Como desenhar</h2>
-          <ul>
+        <details class="detalhes">
+          <summary>Como desenhar</summary>
+          <ul class="vsepr">
             <li>Clique no vazio para colocar um átomo.</li>
             <li>Arraste de um átomo para outro, ou para o vazio, para ligar.</li>
-            <li>Clique em uma ligação para alternar simples, dupla e tripla.</li>
-            <li>Clique em um átomo para trocar o elemento.</li>
+            <li>Clique numa ligação para aplicar a ordem selecionada.</li>
+            <li>Clique num átomo para trocar o elemento.</li>
             <li>Botão direito apaga o que estiver sob o cursor.</li>
+            <li>Atalhos: H, C, N, O, F, P, S, L (Cl), B (Br), I; 1, 2, 3; D, M, E; Esc.</li>
           </ul>
-        </section>
+        </details>
       }
     </aside>
   </div>
+
+  @if (tabelaAberta()) {
+    <app-tabela-periodica-mini
+      [selecionado]="elementoSelecionado()"
+      [naPaleta]="paleta()"
+      (escolher)="adicionarElementoExtra($event)"
+      (fechar)="tabelaAberta.set(false)"
+    />
+  }
 </section>

@@ -1,4 +1,5 @@
 import { ELEMENTOS } from './elementos-molecula';
+import { encontrarAneis } from './molecula.logica';
 import { Geometria3D, Molecula, OrdemLigacao, SimboloElemento, Vetor3 } from './molecula.models';
 
 /** Pixels do editor 2D por angstrom (60 px ≈ 1,5 Å). */
@@ -64,6 +65,19 @@ export function gerarGeometria3D(mol: Molecula, iteracoes = 400): Geometria3D {
     P[i * 3 + 1] = -a.y / ESCALA_2D + ruido(a.id + 13) * 0.03;
     P[i * 3 + 2] = ruido(a.id) * 0.01;
   });
+
+  // anéis de átomos sp3: alterna z ao longo do anel (começo em forma de cadeira, em vez de barco)
+  for (const anel of encontrarAneis(mol)) {
+    if (anel.length < 5) continue;
+    const todosSp3 = anel.every((id) => {
+      const i = indice.get(id)!;
+      return vizinhos[i].length === 4 && vizinhos[i].every((v) => v.ordem === 1);
+    });
+    if (!todosSp3) continue;
+    anel.forEach((id, k) => {
+      P[indice.get(id)! * 3 + 2] += k % 2 === 0 ? 0.3 : -0.3;
+    });
+  }
 
   // ---- restrições
   const ligacoes: Restricao[] = [];

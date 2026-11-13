@@ -1,9 +1,7 @@
 :host {
+  position: absolute;
+  inset: 0;
   display: block;
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
 }
 
 .editor {
@@ -17,8 +15,14 @@
   background-size: 30px 30px;
   font-family: 'Inter', system-ui, sans-serif;
 
+  &.com-grade {
+    background-image: none;
+  }
   &.ferramenta-desenhar {
     cursor: crosshair;
+  }
+  &.ferramenta-modelo {
+    cursor: copy;
   }
   &.ferramenta-mover {
     cursor: grab;
@@ -26,6 +30,12 @@
   &.ferramenta-apagar {
     cursor: not-allowed;
   }
+}
+
+.grade-linha {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.11);
+  stroke-width: 1;
 }
 
 .dica {
@@ -58,6 +68,23 @@
   pointer-events: none;
 }
 
+.previa-modelo {
+  pointer-events: none;
+  opacity: 0.7;
+
+  line {
+    stroke: #4fa3e3;
+    stroke-width: 2;
+    stroke-dasharray: 4 4;
+    stroke-linecap: round;
+  }
+  circle {
+    fill: rgba(79, 163, 227, 0.35);
+    stroke: #4fa3e3;
+    stroke-width: 1.2;
+  }
+}
+
 .fantasma {
   opacity: 0.55;
   pointer-events: none;
@@ -74,14 +101,14 @@
 }
 
 .atomo {
+  text {
+    font-size: 15px;
+    font-weight: 600;
+    pointer-events: none;
+  }
   .corpo {
     stroke: rgba(255, 255, 255, 0.4);
     stroke-width: 1.4;
-  }
-  text {
-    font-size: 14px;
-    font-weight: 600;
-    pointer-events: none;
   }
   .anel-aberto {
     fill: none;
@@ -89,9 +116,20 @@
     stroke-width: 1.6;
     stroke-dasharray: 3 3;
   }
+  .vertice,
+  .rotulo-fundo {
+    fill: transparent;
+    stroke: transparent;
+    stroke-width: 1.6;
+  }
   &.sobre .corpo {
     stroke: #4fa3e3;
     stroke-width: 2.4;
+  }
+  &.sobre .vertice,
+  &.sobre .rotulo-fundo {
+    stroke: #4fa3e3;
+    fill: rgba(79, 163, 227, 0.12);
   }
 }
 

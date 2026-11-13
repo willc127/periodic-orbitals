@@ -1,0 +1,36 @@
+<div class="fundo" (click)="fecharPeloFundo($event)">
+  <div #painel class="painel" role="dialog" aria-modal="true" aria-labelledby="titulo-tabela" tabindex="-1">
+    <header>
+      <div>
+        <h2 id="titulo-tabela">Escolher elemento</h2>
+        <p>As cores dos elementos fora da paleta são geradas automaticamente.</p>
+      </div>
+      <button type="button" class="fechar" aria-label="Fechar" (click)="fechar.emit()">×</button>
+    </header>
+
+    <div class="rolagem">
+      <div class="grade">
+        @for (e of elementos; track e.simbolo) {
+          <button
+            type="button"
+            class="celula"
+            [class.ativa]="selecionado() === e.simbolo"
+            [class.na-paleta]="estaNaPaleta(e.simbolo)"
+            [style.grid-column]="e.colunaTabela"
+            [style.grid-row]="e.linhaTabela"
+            [style.background]="e.fundo"
+            [style.border-bottom-color]="e.cor"
+            [attr.aria-label]="e.nome + ', número atômico ' + e.numeroAtomico"
+            [title]="e.nome"
+            (click)="escolher.emit(e.simbolo)"
+          >
+            <span class="numero">{{ e.numeroAtomico }}</span>
+            <span class="simbolo">{{ e.simbolo }}</span>
+          </button>
+        }
+        <span class="faixa" style="grid-column: 3; grid-row: 6" aria-hidden="true">57–71</span>
+        <span class="faixa" style="grid-column: 3; grid-row: 7" aria-hidden="true">89–103</span>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,16 +1,22 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal, viewChild } from '@angular/core';
+import { FundoImagem, cenaParaSvg, construirCena2D } from './desenho2d.logica';
+import { baixarBlob, baixarTexto, svgParaPng } from './download.util';
 import { Editor2dComponent } from './editor-2d/editor-2d.component';
-import { ELEMENTOS, LISTA_ELEMENTOS, gradienteCss, corTextoSobre } from './elementos-molecula';
+import { ELEMENTOS, LISTA_ELEMENTOS, SIMBOLOS_BASICOS, corTextoSobre, gradienteCss } from './elementos-molecula';
+import { molDeMolecula, moleculaDeXyz, pdbDeMolecula, xyzDeMolecula } from './formatos.logica';
 import { gerarGeometria3D } from './geometria3d.logica';
 import {
+  assinaturaTopologia,
   completarHidrogenios,
-  composicaoMolecular,
+  composicaoComHImplicitos,
   criarMoleculaVazia,
-  massaMolar,
+  formulaComHImplicitos,
+  massaMolarComHImplicitos,
   removerHidrogenios,
   resumirValencias,
 } from './molecula.logica';
 import {
+  EstiloDesenho2D,
   EstiloMolecular,
   Ferramenta,
   Geometria3D,
@@ -19,6 +25,10 @@ import {
   OrdemLigacao,
   SimboloElemento,
 } from './molecula.models';
+import { MODELOS, ModeloMolecular } from './modelos-molecula';
+import { otimizarGeometria } from './otimizacao.logica';
+import { moleculaDeSmiles, smilesDeMolecula } from './smiles.logica';
+import { TabelaPeriodicaMiniComponent } from './tabela-periodica-mini/tabela-periodica-mini.component';
 import { Visualizador3dComponent } from './visualizador-3d/visualizador-3d.component';
 
 const TECLAS_ELEMENTO: Readonly<Record<string, SimboloElemento>> = {
@@ -27,28 +37,57 @@ const TECLAS_ELEMENTO: Readonly<Record<string, SimboloElemento>> = {
 const TECLAS_FERRAMENTA: Readonly<Record<string, Ferramenta>> = { d: 'desenhar', m: 'mover', e: 'apagar' };
 const LIMITE_HISTORICO = 100;
 const DURACAO_AVISO_MS = 4500;
+const LIMITE_EXTRAS = 8;
+const ATOMOS_PESADOS_COMPLEXA = 30;
+const URL_PUBCHEM = 'https://pubchem.ncbi.nlm.nih.gov/#query=';
+
+interface GeometriaManual {
+  readonly assinatura: string;
+  readonly geometria: Geometria3D;
+}
 
 @Component({
   selector: 'app-construtor-moleculas',
   standalone: true,
-  imports: [Editor2dComponent, Visualizador3dComponent],
+  imports: [Editor2dComponent, Visualizador3dComponent, TabelaPeriodicaMiniComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './construtor-moleculas.component.html',
   styleUrl: './construtor-moleculas.component.scss',
   host: { '(window:keydown)': 'aoTeclar($event)' },
 })
 export class ConstrutorMoleculasComponent {
-  protected readonly elementos = LISTA_ELEMENTOS;
+  protected readonly elementosBasicos = LISTA_ELEMENTOS;
+  protected readonly modelosAneis = MODELOS.filter((m) => m.categoria === 'aneis');
+  protected readonly modelosGrupos = MODELOS.filter((m) => m.categoria === 'grupos');
   protected readonly gradienteCss = gradienteCss;
   protected readonly corTextoSobre = corTextoSobre;
+  protected readonly dadosElemento = ELEMENTOS;
 
+  // ---- estado do desenho
   protected readonly modo = signal<ModoVisualizacao>('2d');
   protected readonly molecula = signal<Molecula>(criarMoleculaVazia());
   protected readonly elementoSelecionado = signal<SimboloElemento>('C');
+  protected readonly elementosExtras = signal<readonly SimboloElemento[]>([]);
+  protected readonly tabelaAberta = signal(false);
   protected readonly ordemSelecionada = signal<OrdemLigacao>(1);
   protected readonly ferramenta = signal<Ferramenta>('desenhar');
+  protected readonly estilo2d = signal<EstiloDesenho2D>('bolas');
+  protected readonly mostrarGrade = signal(false);
+  protected readonly encaixarNaGrade = signal(false);
+  protected readonly modeloSelecionado = signal<ModeloMolecular | null>(null);
+
+  // ---- estado do 3D
   protected readonly estilo = signal<EstiloMolecular>('bola-e-vareta');
   protected readonly mostrarHidrogenios = signal(true);
+  private readonly geometriaManual = signal<GeometriaManual | null>(null);
+  protected readonly mensagemOtimizacao = signal<string | null>(null);
+
+  // ---- importação e exportação
+  protected readonly smilesEntrada = signal('');
+  protected readonly erroImportacao = signal<string | null>(null);
+  protected readonly fundoImagem = signal<FundoImagem>('branco');
+  protected readonly escalaImagem = signal(2);
+  protected readonly gerandoImagem = signal(false);
   protected readonly aviso = signal<string | null>(null);
 
   private readonly passado = signal<readonly Molecula[]>([]);
@@ -56,15 +95,37 @@ export class ConstrutorMoleculasComponent {
   protected readonly podeDesfazer = computed(() => this.passado().length > 0);
   protected readonly podeRefazer = computed(() => this.futuro().length > 0);
 
-  protected readonly composicao = computed(() => composicaoMolecular(this.molecula()));
-  protected readonly massa = computed(() => massaMolar(this.molecula()));
-  protected readonly resumo = computed(() => resumirValencias(this.molecula()));
   protected readonly vazia = computed(() => this.molecula().atomos.length === 0);
-  protected readonly nomeElemento = computed(() => ELEMENTOS[this.elementoSelecionado()].nome);
+  protected readonly resumo = computed(() => resumirValencias(this.molecula()));
+  protected readonly composicao = computed(() => composicaoComHImplicitos(this.molecula()));
+  protected readonly formula = computed(() => formulaComHImplicitos(this.molecula()));
+  protected readonly massa = computed(() => massaMolarComHImplicitos(this.molecula()));
+  protected readonly smiles = computed(() => smilesDeMolecula(this.molecula()));
+  protected readonly nomeElemento = computed(() => ELEMENTOS[this.elementoSelecionado()]?.nome ?? '');
+  protected readonly paleta = computed<readonly SimboloElemento[]>(() => [
+    ...SIMBOLOS_BASICOS,
+    ...this.elementosExtras(),
+  ]);
+  protected readonly atomosPesados = computed(() => this.molecula().atomos.filter((a) => a.elemento !== 'H').length);
+  protected readonly moleculaComplexa = computed(() => this.atomosPesados() > ATOMOS_PESADOS_COMPLEXA);
 
-  /** A geometria só é calculada quando a visão 3D está aberta. */
-  protected readonly geometria = computed<Geometria3D>(() =>
-    this.modo() === '3d' ? gerarGeometria3D(this.molecula()) : new Map(),
+  /** Link de busca no PubChem pela fórmula (com os H implícitos contados). */
+  protected readonly urlPubChem = computed(() =>
+    this.vazia() ? null : `${URL_PUBCHEM}${encodeURIComponent(this.formula())}`,
+  );
+
+  /** No 3D e nas exportações, valências abertas são completadas com hidrogênios. */
+  private readonly moleculaCompleta = computed(() => completarHidrogenios(this.molecula()));
+
+  protected readonly geometria = computed<Geometria3D>(() => {
+    if (this.modo() !== '3d') return new Map();
+    const mol = this.moleculaCompleta();
+    const manual = this.geometriaManual();
+    return manual && manual.assinatura === assinaturaTopologia(mol) ? manual.geometria : gerarGeometria3D(mol);
+  });
+  protected readonly moleculaDoVisualizador = computed(() => (this.modo() === '3d' ? this.moleculaCompleta() : this.molecula()));
+  protected readonly temGeometriaManual = computed(
+    () => !!this.geometriaManual() && this.geometriaManual()!.assinatura === assinaturaTopologia(this.moleculaCompleta()),
   );
 
   protected readonly estilos: readonly { valor: EstiloMolecular; rotulo: string }[] = [
@@ -82,12 +143,45 @@ export class ConstrutorMoleculasComponent {
     { valor: 'mover', rotulo: 'Mover', tecla: 'M' },
     { valor: 'apagar', rotulo: 'Apagar', tecla: 'E' },
   ];
+  protected readonly fundos: readonly { valor: FundoImagem; rotulo: string }[] = [
+    { valor: 'branco', rotulo: 'Branco' },
+    { valor: 'escuro', rotulo: 'Escuro' },
+    { valor: 'transparente', rotulo: 'Transparente' },
+  ];
+  protected readonly escalas: readonly number[] = [1, 2, 3, 4];
 
   private readonly visualizador = viewChild(Visualizador3dComponent);
+  private readonly editor = viewChild(Editor2dComponent);
   private temporizadorAviso?: ReturnType<typeof setTimeout>;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizadorAviso));
+  }
+
+  // ------------------------------------------------------------ elementos e modelos
+
+  protected escolherElemento(simbolo: SimboloElemento): void {
+    this.elementoSelecionado.set(simbolo);
+    if (this.ferramenta() === 'modelo') this.ferramenta.set('desenhar');
+  }
+
+  /** Elemento escolhido na mini tabela: entra na paleta (se for novo) e fica selecionado. */
+  protected adicionarElementoExtra(simbolo: SimboloElemento): void {
+    if (!SIMBOLOS_BASICOS.includes(simbolo) && !this.elementosExtras().includes(simbolo)) {
+      this.elementosExtras.update((lista) => [...lista.slice(-(LIMITE_EXTRAS - 1)), simbolo]);
+    }
+    this.escolherElemento(simbolo);
+    this.tabelaAberta.set(false);
+  }
+
+  protected escolherModelo(modelo: ModeloMolecular): void {
+    this.modeloSelecionado.set(modelo);
+    this.ferramenta.set('modelo');
+    this.modo.set('2d');
+  }
+
+  protected escolherFerramenta(ferramenta: Ferramenta): void {
+    this.ferramenta.set(ferramenta);
   }
 
   // ------------------------------------------------------------ edição
@@ -129,6 +223,7 @@ export class ConstrutorMoleculasComponent {
 
   protected limpar(): void {
     this.transformar(() => criarMoleculaVazia());
+    this.geometriaManual.set(null);
   }
 
   protected enquadrar(): void {
@@ -154,11 +249,150 @@ export class ConstrutorMoleculasComponent {
     this.aoAlterar(nova);
   }
 
+  // ------------------------------------------------------------ geometria 3D
+
+  protected otimizar(): void {
+    const mol = this.moleculaCompleta();
+    if (mol.atomos.length === 0) return;
+    const resultado = otimizarGeometria(mol, this.geometria());
+    this.geometriaManual.set({ assinatura: assinaturaTopologia(mol), geometria: resultado.geometria });
+    const a = resultado.energiaInicial.toFixed(1);
+    const b = resultado.energiaFinal.toFixed(1);
+    this.mensagemOtimizacao.set(
+      `Energia relativa ${a} → ${b} kcal/mol (campo de força simplificado, ${resultado.iteracoes} passos).`,
+    );
+  }
+
+  protected restaurarGeometria(): void {
+    this.geometriaManual.set(null);
+    this.mensagemOtimizacao.set(null);
+  }
+
+  // ------------------------------------------------------------ importação
+
+  protected importarSmiles(): void {
+    const r = moleculaDeSmiles(this.smilesEntrada());
+    if (!r.ok) {
+      this.erroImportacao.set(r.erro);
+      return;
+    }
+    this.erroImportacao.set(null);
+    this.substituirMolecula(r.molecula);
+    this.geometriaManual.set(null);
+    this.mensagemOtimizacao.set(null);
+    this.modo.set('2d');
+  }
+
+  protected async importarArquivo(evento: Event): Promise<void> {
+    const campo = evento.target as HTMLInputElement;
+    const arquivo = campo.files?.[0];
+    campo.value = '';
+    if (!arquivo) return;
+    const r = moleculaDeXyz(await arquivo.text());
+    if (!r.ok) {
+      this.erroImportacao.set(r.erro);
+      return;
+    }
+    this.erroImportacao.set(null);
+    this.substituirMolecula(r.molecula);
+    const completa = completarHidrogenios(r.molecula);
+    if (completa === r.molecula) {
+      this.geometriaManual.set({ assinatura: assinaturaTopologia(completa), geometria: r.geometria });
+    } else {
+      this.geometriaManual.set(null);
+    }
+    this.mensagemOtimizacao.set(null);
+    this.modo.set('2d');
+    if (r.avisos.length) this.avisar(r.avisos.join(' '));
+  }
+
+  /** Troca a molécula inteira, centralizando-a na área de desenho. */
+  private substituirMolecula(nova: Molecula): void {
+    const centro = this.editor()?.centro() ?? { x: 420, y: 300 };
+    this.registrarHistorico();
+    this.aoAlterar({
+      ...nova,
+      atomos: nova.atomos.map((a) => ({ ...a, x: a.x + centro.x, y: a.y + centro.y })),
+    });
+  }
+
+  protected aoEditarSmiles(evento: Event): void {
+    this.smilesEntrada.set((evento.target as HTMLInputElement).value);
+    this.erroImportacao.set(null);
+  }
+
+  // ------------------------------------------------------------ exportação
+
+  private nomeBase(): string {
+    return `molecula-${this.formula() || 'vazia'}`;
+  }
+
+  private geometriaParaExportar(): { molecula: Molecula; geometria: Geometria3D } {
+    const molecula = this.moleculaCompleta();
+    const manual = this.geometriaManual();
+    const geometria =
+      manual && manual.assinatura === assinaturaTopologia(molecula) ? manual.geometria : gerarGeometria3D(molecula);
+    return { molecula, geometria };
+  }
+
+  protected baixarPdb(): void {
+    const { molecula, geometria } = this.geometriaParaExportar();
+    baixarTexto(`${this.nomeBase()}.pdb`, pdbDeMolecula(molecula, geometria, this.formula()), 'chemical/x-pdb');
+    this.avisar('PDB salvo: abra o arquivo no QuteMol.');
+  }
+
+  protected baixarXyz(): void {
+    const { molecula, geometria } = this.geometriaParaExportar();
+    baixarTexto(`${this.nomeBase()}.xyz`, xyzDeMolecula(molecula, geometria, this.formula()), 'chemical/x-xyz');
+  }
+
+  protected baixarMol(): void {
+    const { molecula, geometria } = this.geometriaParaExportar();
+    baixarTexto(`${this.nomeBase()}.mol`, molDeMolecula(molecula, geometria, this.formula()), 'chemical/x-mdl-molfile');
+  }
+
+  protected baixarSmiles(): void {
+    baixarTexto(`${this.nomeBase()}.smi`, `${this.smiles()}\n`);
+  }
+
+  protected async copiarSmiles(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.smiles());
+      this.avisar('SMILES copiado.');
+    } catch {
+      this.avisar('Não foi possível copiar automaticamente. Selecione o texto e copie.');
+    }
+  }
+
+  protected async baixarPng(): Promise<void> {
+    if (this.vazia() || this.gerandoImagem()) return;
+    this.gerandoImagem.set(true);
+    try {
+      let blob: Blob | null;
+      if (this.modo() === '3d') {
+        blob = (await this.visualizador()?.capturarPng(this.escalaImagem(), this.fundoImagem())) ?? null;
+      } else {
+        const { svg, largura, altura } = cenaParaSvg(construirCena2D(this.molecula(), this.estilo2d()), {
+          fundo: this.fundoImagem(),
+          escala: this.escalaImagem(),
+        });
+        blob = await svgParaPng(svg, largura, altura);
+      }
+      if (!blob) throw new Error('Imagem vazia.');
+      baixarBlob(`${this.nomeBase()}-${this.modo()}.png`, blob);
+    } catch {
+      this.avisar('Não foi possível gerar o PNG.');
+    } finally {
+      this.gerandoImagem.set(false);
+    }
+  }
+
   // ------------------------------------------------------------ teclado
 
   protected aoTeclar(e: KeyboardEvent): void {
     const alvo = e.target as HTMLElement | null;
     if (alvo && (alvo.tagName === 'INPUT' || alvo.tagName === 'TEXTAREA' || alvo.isContentEditable)) return;
+    if (this.tabelaAberta()) return;
 
     const tecla = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && tecla === 'z') {
@@ -174,9 +408,13 @@ export class ConstrutorMoleculasComponent {
     }
     if (e.ctrlKey || e.metaKey || e.altKey || this.modo() !== '2d') return;
 
+    if (e.key === 'Escape') {
+      this.ferramenta.set('desenhar');
+      return;
+    }
     const elemento = TECLAS_ELEMENTO[tecla];
     if (elemento) {
-      this.elementoSelecionado.set(elemento);
+      this.escolherElemento(elemento);
       return;
     }
     const ferramenta = TECLAS_FERRAMENTA[tecla];
@@ -186,4 +424,9 @@ export class ConstrutorMoleculasComponent {
     }
     if (tecla === '1' || tecla === '2' || tecla === '3') this.ordemSelecionada.set(Number(tecla) as OrdemLigacao);
   }
+
+  protected modeloAtualId(): string | null {
+    return this.ferramenta() === 'modelo' ? (this.modeloSelecionado()?.id ?? null) : null;
+  }
+
 }

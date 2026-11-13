@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { FundoImagem } from '../desenho2d.logica';
 import { ELEMENTOS } from '../elementos-molecula';
 import { EstiloMolecular, Geometria3D, Molecula, OrdemLigacao, SimboloElemento } from '../molecula.models';
 
@@ -58,7 +59,6 @@ export class Visualizador3dComponent {
   private readonly cena = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
   private controles?: OrbitControls;
-  private observador?: ResizeObserver;
   private readonly grupo = new THREE.Group();
   private readonly geoEsfera = new THREE.SphereGeometry(1, 48, 32);
   private readonly geoCilindro = new THREE.CylinderGeometry(1, 1, 1, 24, 1, false);
@@ -110,6 +110,39 @@ export class Visualizador3dComponent {
     this.solicitarRender();
   }
 
+  /**
+   * Gera um PNG da visualização atual. `escala` multiplica o tamanho na tela (limitado a 4096 px)
+   * e o fundo pode ser transparente, branco ou escuro.
+   */
+  capturarPng(escala: number, fundo: FundoImagem): Promise<Blob | null> {
+    const r = this.renderizador;
+    if (!r) return Promise.resolve(null);
+    const tela = this.tela().nativeElement;
+    const caixa = this.recipiente().nativeElement.getBoundingClientRect();
+    if (caixa.width < 1 || caixa.height < 1) return Promise.resolve(null);
+
+    const limite = 4096 / Math.max(caixa.width, caixa.height);
+    const fator = Math.min(escala, limite);
+    const pixelRatioAnterior = r.getPixelRatio();
+
+    r.setPixelRatio(1);
+    r.setSize(Math.round(caixa.width * fator), Math.round(caixa.height * fator), false);
+    this.camera.aspect = caixa.width / caixa.height;
+    this.camera.updateProjectionMatrix();
+    if (fundo === 'transparente') r.setClearColor(0x000000, 0);
+    else r.setClearColor(fundo === 'branco' ? 0xffffff : 0x0e111b, 1);
+    r.render(this.cena, this.camera);
+
+    // o bitmap é capturado na chamada; depois disso o estado normal pode voltar
+    const promessa = new Promise<Blob | null>((resolver) => tela.toBlob(resolver, 'image/png'));
+
+    r.setPixelRatio(pixelRatioAnterior);
+    r.setSize(caixa.width, caixa.height, false);
+    r.setClearColor(0x000000, 0);
+    this.solicitarRender();
+    return promessa;
+  }
+
   // ------------------------------------------------------------ cena
 
   private iniciar(): void {
@@ -133,17 +166,26 @@ export class Visualizador3dComponent {
     preenchimento.position.set(-6, -3, -4);
     this.cena.add(principal, preenchimento, this.grupo);
 
-    this.observador = new ResizeObserver(() => this.ajustarTamanho());
-    this.observador.observe(this.recipiente().nativeElement);
+    window.addEventListener('resize', this.aoRedimensionar);
     this.ajustarTamanho();
   }
 
+  private larguraAtual = 0;
+  private alturaAtual = 0;
+
+  private readonly aoRedimensionar = (): void => this.ajustarTamanho();
+
   private ajustarTamanho(): void {
     if (!this.renderizador) return;
-    const caixa = this.recipiente().nativeElement.getBoundingClientRect();
-    if (caixa.width < 1 || caixa.height < 1) return;
-    this.renderizador.setSize(caixa.width, caixa.height, false);
-    this.camera.aspect = caixa.width / caixa.height;
+    const recipiente = this.recipiente().nativeElement;
+    const largura = Math.floor(recipiente.clientWidth);
+    const altura = Math.floor(recipiente.clientHeight);
+    if (largura < 1 || altura < 1) return;
+    if (largura === this.larguraAtual && altura === this.alturaAtual) return;
+    this.larguraAtual = largura;
+    this.alturaAtual = altura;
+    this.renderizador.setSize(largura, altura, false);
+    this.camera.aspect = largura / altura;
     this.camera.updateProjectionMatrix();
     this.solicitarRender();
   }
@@ -158,7 +200,7 @@ export class Visualizador3dComponent {
   }
 
   private destruir(): void {
-    this.observador?.disconnect();
+    window.removeEventListener('resize', this.aoRedimensionar);
     this.controles?.dispose();
     this.geoEsfera.dispose();
     this.geoCilindro.dispose();

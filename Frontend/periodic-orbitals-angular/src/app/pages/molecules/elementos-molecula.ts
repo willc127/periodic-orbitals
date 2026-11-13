@@ -1,52 +1,76 @@
+import { TABELA_PERIODICA } from './elementos-tabela';
 import { DadosElemento, SimboloElemento } from './molecula.models';
 
-export const ELEMENTOS: Readonly<Record<SimboloElemento, DadosElemento>> = {
-  H: {
-    simbolo: 'H', nome: 'Hidrogênio', numeroAtomico: 1, massaAtomica: 1.008,
-    cor: '#FFFFFF', raioCovalente: 0.31, raioVdw: 1.20, eletronsValencia: 1, valencias: [1],
-  },
-  C: {
-    simbolo: 'C', nome: 'Carbono', numeroAtomico: 6, massaAtomica: 12.011,
-    cor: '#444444', raioCovalente: 0.76, raioVdw: 1.70, eletronsValencia: 4, valencias: [4],
-  },
-  N: {
-    simbolo: 'N', nome: 'Nitrogênio', numeroAtomico: 7, massaAtomica: 14.007,
-    cor: '#3050F8', raioCovalente: 0.71, raioVdw: 1.55, eletronsValencia: 5, valencias: [3],
-  },
-  O: {
-    simbolo: 'O', nome: 'Oxigênio', numeroAtomico: 8, massaAtomica: 15.999,
-    cor: '#E8161B', raioCovalente: 0.66, raioVdw: 1.52, eletronsValencia: 6, valencias: [2],
-  },
-  F: {
-    simbolo: 'F', nome: 'Flúor', numeroAtomico: 9, massaAtomica: 18.998,
-    cor: '#4FD1C5', raioCovalente: 0.57, raioVdw: 1.47, eletronsValencia: 7, valencias: [1],
-  },
-  P: {
-    simbolo: 'P', nome: 'Fósforo', numeroAtomico: 15, massaAtomica: 30.974,
-    cor: '#FF8000', raioCovalente: 1.07, raioVdw: 1.80, eletronsValencia: 5, valencias: [3, 5],
-  },
-  S: {
-    simbolo: 'S', nome: 'Enxofre', numeroAtomico: 16, massaAtomica: 32.06,
-    cor: '#F2C500', raioCovalente: 1.05, raioVdw: 1.80, eletronsValencia: 6, valencias: [2, 4, 6],
-  },
-  Cl: {
-    simbolo: 'Cl', nome: 'Cloro', numeroAtomico: 17, massaAtomica: 35.45,
-    cor: '#1FC41F', raioCovalente: 1.02, raioVdw: 1.75, eletronsValencia: 7, valencias: [1],
-  },
-  Br: {
-    simbolo: 'Br', nome: 'Bromo', numeroAtomico: 35, massaAtomica: 79.904,
-    cor: '#9C2A2A', raioCovalente: 1.20, raioVdw: 1.85, eletronsValencia: 7, valencias: [1],
-  },
-  I: {
-    simbolo: 'I', nome: 'Iodo', numeroAtomico: 53, massaAtomica: 126.904,
-    cor: '#7A1FA0', raioCovalente: 1.39, raioVdw: 1.98, eletronsValencia: 7, valencias: [1],
-  },
+/** Cores fixas dos elementos mais comuns em química orgânica. */
+const CORES_BASE: Readonly<Record<string, string>> = {
+  H: '#FFFFFF',
+  C: '#444444',
+  N: '#3050F8',
+  O: '#E8161B',
+  F: '#4FD1C5',
+  P: '#FF8000',
+  S: '#F2C500',
+  Cl: '#1FC41F',
+  Br: '#9C2A2A',
+  I: '#7A1FA0',
 };
 
-/** Ordem de exibição na paleta: os mais comuns primeiro. */
-export const LISTA_ELEMENTOS: readonly DadosElemento[] = (
-  ['H', 'C', 'N', 'O', 'F', 'P', 'S', 'Cl', 'Br', 'I'] as const
-).map((s) => ELEMENTOS[s]);
+/** O raio covalente de Cordero para C é o de sp2 (0,73 Å); usamos o de sp3, mais próximo de uma ligação simples. */
+const RAIO_COVALENTE_BASE: Readonly<Record<string, number>> = { C: 0.76 };
+
+/** Elementos mostrados direto na paleta, nesta ordem. */
+export const SIMBOLOS_BASICOS: readonly SimboloElemento[] = ['H', 'C', 'N', 'O', 'F', 'P', 'S', 'Cl', 'Br', 'I'];
+
+function hslParaHex(h: number, s: number, l: number): string {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const canal = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const valor = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * valor)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${canal(0)}${canal(8)}${canal(4)}`.toUpperCase();
+}
+
+/** Cor "aleatória" porém estável para cada elemento: o ângulo áureo espalha os matizes. */
+export function corDoElementoExtra(numeroAtomico: number): string {
+  return hslParaHex((numeroAtomico * 137.508) % 360, 62, 52);
+}
+
+function montarElementos(): Record<string, DadosElemento> {
+  const mapa: Record<string, DadosElemento> = {};
+  for (const [z, simbolo, nome, massa, raioCov, raioVdw, coluna, linha, eletrons, valencias] of TABELA_PERIODICA) {
+    mapa[simbolo] = {
+      simbolo,
+      nome,
+      numeroAtomico: z,
+      colunaTabela: coluna,
+      linhaTabela: linha,
+      massaAtomica: massa,
+      cor: CORES_BASE[simbolo] ?? corDoElementoExtra(z),
+      raioCovalente: RAIO_COVALENTE_BASE[simbolo] ?? raioCov,
+      raioVdw,
+      eletronsValencia: eletrons,
+      valencias,
+    };
+  }
+  return mapa;
+}
+
+/** Todos os 118 elementos, indexados pelo símbolo. */
+export const ELEMENTOS: Readonly<Record<string, DadosElemento>> = montarElementos();
+
+export const TODOS_ELEMENTOS: readonly DadosElemento[] = Object.values(ELEMENTOS).sort(
+  (a, b) => a.numeroAtomico - b.numeroAtomico,
+);
+
+/** Elementos da paleta principal. */
+export const LISTA_ELEMENTOS: readonly DadosElemento[] = SIMBOLOS_BASICOS.map((s) => ELEMENTOS[s]);
+
+export function simboloValido(simbolo: string): boolean {
+  return Object.prototype.hasOwnProperty.call(ELEMENTOS, simbolo);
+}
 
 /** Cor de texto legível sobre a cor do elemento (luminância relativa aproximada). */
 export function corTextoSobre(corHex: string): string {

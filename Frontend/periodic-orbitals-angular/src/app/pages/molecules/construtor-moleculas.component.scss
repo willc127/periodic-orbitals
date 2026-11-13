@@ -11,8 +11,6 @@
   --ok: #4cc38a;
 
   display: block;
-  height: 100%;
-  min-height: 0;
   color: var(--texto);
   background: var(--fundo);
   font-family: 'Inter', system-ui, sans-serif;
@@ -21,8 +19,6 @@
 .pagina {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 34rem;
   padding: 1rem 1.25rem 1.25rem;
   gap: 1rem;
   box-sizing: border-box;
@@ -77,10 +73,12 @@
 }
 
 .corpo {
-  flex: 1;
-  min-height: 0;
+  /* altura definida: os painéis laterais rolam e o palco nunca cresce com o conteúdo */
+  flex: none;
+  height: clamp(34rem, calc(100vh - 9rem), 62rem);
   display: grid;
-  grid-template-columns: 15.5rem minmax(0, 1fr) 15rem;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 15.5rem minmax(0, 1fr) 17.5rem;
   gap: 1rem;
 }
 
@@ -151,6 +149,19 @@ input:focus-visible {
   &.ativo {
     border-color: var(--acento);
     box-shadow: 0 0 0 2px rgba(79, 163, 227, 0.45);
+  }
+}
+
+.elemento.mais {
+  border: 1.5px dashed rgba(255, 255, 255, 0.4);
+  background: transparent;
+  color: var(--texto);
+  font-size: 1.1rem;
+  font-weight: 500;
+
+  &:hover {
+    border-color: var(--acento);
+    color: var(--acento);
   }
 }
 
@@ -358,7 +369,9 @@ input:focus-visible {
 
 @media (max-width: 1100px) {
   .corpo {
+    height: auto;
     grid-template-columns: 14rem minmax(0, 1fr);
+    grid-template-rows: clamp(30rem, 70vh, 44rem) auto;
   }
   .info {
     grid-column: 1 / -1;
@@ -371,9 +384,14 @@ input:focus-visible {
 @media (max-width: 720px) {
   .corpo {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 26rem auto;
+  }
+  .barra {
+    overflow: visible;
   }
   .palco {
-    min-height: 26rem;
+    height: 26rem;
+    min-height: 0;
   }
   .paleta {
     grid-template-columns: repeat(10, 1fr);
@@ -383,5 +401,216 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .elemento {
     transition: none;
+  }
+}
+
+// ---------------------------------------------------------------- novidades
+
+.segmentado.dois {
+  grid-template-columns: repeat(2, 1fr);
+}
+.segmentado.tres {
+  grid-template-columns: repeat(3, 1fr);
+}
+.segmentado.dois button,
+.segmentado.tres button {
+  padding: 0.45rem 0.3rem;
+  font-size: 0.8rem;
+}
+
+.atalhos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.35rem;
+
+  button {
+    padding: 0.4rem 0.2rem;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    background: var(--superficie-alta);
+    color: var(--texto);
+    font-size: 0.78rem;
+    cursor: pointer;
+
+    &:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+    &.ativo {
+      border-color: var(--acento);
+      color: var(--acento);
+      background: rgba(79, 163, 227, 0.1);
+    }
+  }
+}
+
+.botao-link {
+  display: block;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--acento);
+  border-radius: 8px;
+  background: rgba(79, 163, 227, 0.12);
+  color: var(--acento);
+  font: 500 0.86rem 'Inter', sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: rgba(79, 163, 227, 0.22);
+  }
+  &:disabled {
+    opacity: 0.4;
+    border-color: var(--borda);
+    color: var(--texto-suave);
+    background: transparent;
+    cursor: default;
+  }
+}
+
+.linha-smiles {
+  display: flex;
+  gap: 0.4rem;
+
+  button {
+    padding: 0 0.7rem;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    background: var(--superficie-alta);
+    color: var(--texto);
+    font-size: 0.82rem;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+}
+
+.campo,
+.campo-select {
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 400 0.82rem 'IBM Plex Mono', ui-monospace, monospace;
+}
+.campo {
+  flex: 1;
+}
+.campo-select {
+  margin-left: auto;
+  font-family: inherit;
+}
+
+.erro {
+  margin: 0;
+  color: var(--erro);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.smiles-atual {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 400 0.8rem/1.4 'IBM Plex Mono', ui-monospace, monospace;
+  word-break: break-all;
+  user-select: all;
+}
+
+.pequeno {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--superficie-alta);
+  color: var(--texto);
+  font-size: 0.8rem;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  &:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+}
+
+.arquivo {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  color: var(--texto);
+  font-size: 0.86rem;
+  text-align: center;
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  &:hover,
+  &:focus-within {
+    border-color: var(--acento);
+    color: var(--acento);
+  }
+}
+
+.largo:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sugestao {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--superficie-alta);
+  color: var(--texto-suave);
+  font-size: 0.8rem;
+  line-height: 1.5;
+
+  a {
+    color: var(--acento);
+  }
+}
+
+.detalhes {
+  border-top: 1px solid var(--borda);
+  padding-top: 0.7rem;
+
+  summary {
+    color: var(--texto);
+    font-size: 0.86rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  p {
+    margin: 0.6rem 0 0;
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+}
+
+.vsepr {
+  margin: 0.6rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--texto-suave);
+  font-size: 0.8rem;
+  line-height: 1.55;
+
+  strong {
+    color: var(--texto);
+    font-weight: 500;
   }
 }

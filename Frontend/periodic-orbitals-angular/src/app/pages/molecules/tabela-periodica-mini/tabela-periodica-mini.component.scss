@@ -1,0 +1,144 @@
+:host {
+  --acento: #4fa3e3;
+  --borda: rgba(255, 255, 255, 0.1);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(4, 5, 10, 0.68);
+}
+
+.painel {
+  width: min(62rem, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: #12131d;
+  color: #e6e8f0;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  outline: none;
+
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem 0.5rem;
+
+    h2 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    p {
+      margin: 0.2rem 0 0;
+      color: #8a90a8;
+      font-size: 0.82rem;
+    }
+  }
+}
+
+.fechar {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: transparent;
+  color: #e6e8f0;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--acento);
+    outline-offset: 2px;
+  }
+}
+
+.rolagem {
+  overflow: auto;
+  padding: 0.5rem 1.25rem 1.25rem;
+}
+
+.grade {
+  display: grid;
+  min-width: 44rem;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  grid-template-rows: repeat(7, auto) 0.6rem repeat(2, auto);
+  gap: 3px;
+}
+
+.celula {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 0.92;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid;
+  border-radius: 5px;
+  color: #f1f3f9;
+  cursor: pointer;
+  transition: transform 100ms ease;
+
+  .numero {
+    position: absolute;
+    top: 2px;
+    left: 4px;
+    color: rgba(255, 255, 255, 0.55);
+    font: 500 0.55rem 'IBM Plex Mono', monospace;
+  }
+  .simbolo {
+    font: 600 0.9rem 'Inter', sans-serif;
+  }
+
+  &:hover {
+    transform: scale(1.12);
+    z-index: 1;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--acento);
+    outline-offset: 1px;
+    z-index: 1;
+  }
+  &.na-paleta .simbolo::after {
+    content: '';
+    display: inline-block;
+    width: 4px;
+    height: 4px;
+    margin-left: 3px;
+    border-radius: 50%;
+    background: var(--acento);
+    vertical-align: super;
+  }
+  &.ativa {
+    outline: 2px solid var(--acento);
+    outline-offset: 1px;
+  }
+}
+
+.faixa {
+  display: grid;
+  place-items: center;
+  color: #6f7690;
+  font: 500 0.55rem 'IBM Plex Mono', monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celula {
+    transition: none;
+  }
+}

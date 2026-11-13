@@ -1,6 +1,6 @@
 <svg
   #svg
-  [class]="'editor ferramenta-' + ferramenta()"
+  [class]="'editor ferramenta-' + ferramenta() + (mostrarGrade() ? ' com-grade' : '')"
   role="img"
   aria-label="Área de desenho da molécula"
   (pointerdown)="aoPressionar($event)"
@@ -18,13 +18,22 @@
         <stop offset="1" [attr.stop-color]="g.escuro" />
       </radialGradient>
     }
+    <pattern id="grade-hexagonal" patternUnits="userSpaceOnUse" [attr.width]="larguraTile" [attr.height]="alturaTile">
+      <path class="grade-linha" [attr.d]="caminhoTile" />
+    </pattern>
   </defs>
 
-  @if (atomosDesenho().length === 0) {
-    <text class="dica" x="50%" y="50%" text-anchor="middle">Clique aqui para colocar o primeiro átomo</text>
+  @if (mostrarGrade()) {
+    <rect class="grade" width="100%" height="100%" fill="url(#grade-hexagonal)" />
   }
 
-  @for (l of ligacoesDesenho(); track l.id) {
+  @if (cena().atomos.length === 0) {
+    <text class="dica" x="50%" y="50%" text-anchor="middle">
+      {{ ferramenta() === 'modelo' ? 'Clique para colocar o modelo escolhido' : 'Clique aqui para colocar o primeiro átomo' }}
+    </text>
+  }
+
+  @for (l of cena().ligacoes; track l.id) {
     <g class="ligacao">
       @for (s of l.segmentos; track $index) {
         <line class="traco" [attr.x1]="s.x1" [attr.y1]="s.y1" [attr.x2]="s.x2" [attr.y2]="s.y2" />
@@ -33,27 +42,53 @@
     </g>
   }
 
+  @if (previaModelo(); as pm) {
+    <g class="previa-modelo">
+      @for (l of pm.ligacoes; track $index) {
+        <line [attr.x1]="l.x1" [attr.y1]="l.y1" [attr.x2]="l.x2" [attr.y2]="l.y2" />
+      }
+      @for (a of pm.atomos; track $index) {
+        <circle [attr.cx]="a.x" [attr.cy]="a.y" [attr.r]="a.hidrogenio ? 3 : 5" />
+      }
+    </g>
+  }
+
   @if (previa(); as p) {
     <line class="previa" [attr.x1]="p.x1" [attr.y1]="p.y1" [attr.x2]="p.x2" [attr.y2]="p.y2" />
     @if (p.novo; as n) {
       <g class="fantasma" [attr.transform]="'translate(' + n.x + ' ' + n.y + ')'">
-        <circle [attr.r]="raioAtomo" [attr.fill]="'url(#bola-' + n.simbolo + ')'" />
+        <circle [attr.r]="raioBola" [attr.fill]="n.preenchimento" />
         <text [attr.fill]="n.corTexto" text-anchor="middle" dominant-baseline="central">{{ n.simbolo }}</text>
       </g>
     }
   }
 
-  @for (a of atomosDesenho(); track a.id) {
+  @for (a of cena().atomos; track a.id) {
     <g
       class="atomo"
       [class.sobre]="a.id === atomoSobre() || a.id === previa()?.alvoId"
       [attr.transform]="'translate(' + a.x + ' ' + a.y + ')'"
     >
-      @if (a.aberta > 0) {
-        <circle class="anel-aberto" [attr.r]="raioAnelAberto" />
+      @if (a.modo === 'bola') {
+        @if (a.aberta > 0) {
+          <circle class="anel-aberto" [attr.r]="raioAnelAberto" />
+        }
+        <circle class="corpo" [attr.r]="raioBola" [attr.fill]="preenchimento(a.elemento, a.cor)" />
+      } @else if (a.modo === 'vertice') {
+        <circle class="vertice" r="6" />
+      } @else {
+        <circle class="rotulo-fundo" [attr.r]="a.raioClique" />
       }
-      <circle class="corpo" [attr.r]="raioAtomo" [attr.fill]="'url(#bola-' + a.simbolo + ')'" />
-      <text [attr.fill]="a.corTexto" text-anchor="middle" dominant-baseline="central">{{ a.simbolo }}</text>
+      @for (p of a.rotulo; track $index) {
+        <text
+          [attr.x]="p.dx"
+          y="0"
+          [attr.fill]="a.corTexto"
+          [attr.text-anchor]="p.ancora"
+          dominant-baseline="central"
+          >{{ p.texto }}@if (p.subscrito) {<tspan dy="4" font-size="10">{{ p.subscrito }}</tspan>}</text
+        >
+      }
       <title>{{ a.dica }}</title>
     </g>
   }

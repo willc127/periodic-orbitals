@@ -190,17 +190,6 @@ export function adicionarAtomoLigado(
   return r.ok ? { ...r, idNovo: id } : r;
 }
 
-/** Simples → dupla → tripla → simples. Se não houver valência para subir, volta para simples. */
-export function ciclarOrdemLigacao(mol: Molecula, idLigacao: number): ResultadoEdicao {
-  const ligacao = mol.ligacoes.find((l) => l.id === idLigacao);
-  if (!ligacao) return erro('Ligação não encontrada.');
-  if (ligacao.ordem === 3) return ligar(mol, ligacao.a, ligacao.b, 1);
-  const proxima = (ligacao.ordem + 1) as OrdemLigacao;
-  const r = ligar(mol, ligacao.a, ligacao.b, proxima);
-  if (r.ok || ligacao.ordem === 1) return r;
-  return ligar(mol, ligacao.a, ligacao.b, 1);
-}
-
 export function substituirElemento(mol: Molecula, id: number, novo: SimboloElemento): ResultadoEdicao {
   const atomo = obterAtomo(mol, id);
   if (!atomo) return erro('Átomo não encontrado.');
@@ -223,30 +212,36 @@ export function substituirElemento(mol: Molecula, id: number, novo: SimboloEleme
 
 // --------------------------------------------------------------- hidrogênios
 
-/** Escolhe `n` ângulos (rad) nos maiores vãos entre os ângulos já ocupados. */
+/**
+ * Escolhe `n` ângulos (rad) nos maiores vãos entre os ângulos já ocupados, dividindo cada vão em
+ * partes iguais (assim, vários hidrogênios no mesmo vão ficam igualmente espaçados).
+ */
 export function direcoesLivres(ocupados: readonly number[], n: number): number[] {
   const DOIS_PI = Math.PI * 2;
+  if (n <= 0) return [];
   if (ocupados.length === 0) {
     return Array.from({ length: n }, (_, i) => -Math.PI / 2 + (i * DOIS_PI) / n);
   }
   const todos = ocupados.map((a) => ((a % DOIS_PI) + DOIS_PI) % DOIS_PI).sort((a, b) => a - b);
-  const novos: number[] = [];
+  const vaos = todos.map((inicio, i) => {
+    const fim = i + 1 < todos.length ? todos[i + 1] : todos[0] + DOIS_PI;
+    return { inicio, tamanho: fim - inicio, quantos: 0 };
+  });
   for (let k = 0; k < n; k++) {
-    let melhorVao = -1;
-    let melhorMeio = 0;
-    for (let i = 0; i < todos.length; i++) {
-      const inicio = todos[i];
-      const fim = i + 1 < todos.length ? todos[i + 1] : todos[0] + DOIS_PI;
-      const vao = fim - inicio;
-      if (vao > melhorVao) {
-        melhorVao = vao;
-        melhorMeio = inicio + vao / 2;
-      }
+    let melhor = 0;
+    for (let i = 1; i < vaos.length; i++) {
+      const nota = vaos[i].tamanho / (vaos[i].quantos + 1);
+      const notaMelhor = vaos[melhor].tamanho / (vaos[melhor].quantos + 1);
+      // em caso de empate, o vão maior ganha (evita jogar hidrogênios para dentro de anéis)
+      if (nota > notaMelhor + 1e-9 || (Math.abs(nota - notaMelhor) <= 1e-9 && vaos[i].tamanho > vaos[melhor].tamanho)) melhor = i;
     }
-    const angulo = ((melhorMeio % DOIS_PI) + DOIS_PI) % DOIS_PI;
-    novos.push(angulo);
-    todos.push(angulo);
-    todos.sort((a, b) => a - b);
+    vaos[melhor].quantos++;
+  }
+  const novos: number[] = [];
+  for (const v of vaos) {
+    for (let j = 1; j <= v.quantos; j++) {
+      novos.push((v.inicio + (v.tamanho * j) / (v.quantos + 1)) % DOIS_PI);
+    }
   }
   return novos;
 }
@@ -272,12 +267,15 @@ export function direcoesParaHidrogenios(ocupados: readonly number[], n: number, 
   return direcoesLivres(ocupados, n);
 }
 
-/** Completa a valência de todos os átomos (exceto H) com hidrogênios explícitos. */
-export function completarHidrogenios(mol: Molecula): Molecula {
+/**
+ * Completa a valência de todos os átomos (exceto H) com hidrogênios explícitos.
+ * `reservas` deixa N valências abertas em átomos específicos (ponto de encaixe dos modelos).
+ */
+export function completarHidrogenios(mol: Molecula, reservas?: ReadonlyMap<number, number>): Molecula {
   let atual = mol;
   for (const base of mol.atomos) {
     if (base.elemento === 'H') continue;
-    const faltam = valenciaAberta(atual, base.id);
+    const faltam = valenciaAberta(atual, base.id) - (reservas?.get(base.id) ?? 0);
     if (faltam <= 0) continue;
     const centro = obterAtomo(atual, base.id)!;
     const vizinhos = vizinhosDoAtomo(atual, base.id);
@@ -310,10 +308,7 @@ export function removerHidrogenios(mol: Molecula): Molecula {
 
 // --------------------------------------------------------------- composição
 
-/** Composição na ordem de Hill: C, H e depois os demais em ordem alfabética (sem C, tudo em ordem alfabética). */
-export function composicaoMolecular(mol: Molecula): ItemComposicao[] {
-  const contagem = new Map<SimboloElemento, number>();
-  for (const a of mol.atomos) contagem.set(a.elemento, (contagem.get(a.elemento) ?? 0) + 1);
+function ordenarHill(contagem: ReadonlyMap<SimboloElemento, number>): ItemComposicao[] {
   const simbolos = [...contagem.keys()].sort((a, b) => a.localeCompare(b));
   const ordenados = contagem.has('C')
     ? [
@@ -325,6 +320,13 @@ export function composicaoMolecular(mol: Molecula): ItemComposicao[] {
   return ordenados.map((simbolo) => ({ simbolo, quantidade: contagem.get(simbolo)! }));
 }
 
+/** Composição na ordem de Hill: C, H e depois os demais em ordem alfabética (sem C, tudo em ordem alfabética). */
+export function composicaoMolecular(mol: Molecula): ItemComposicao[] {
+  const contagem = new Map<SimboloElemento, number>();
+  for (const a of mol.atomos) contagem.set(a.elemento, (contagem.get(a.elemento) ?? 0) + 1);
+  return ordenarHill(contagem);
+}
+
 export function formulaEmTexto(mol: Molecula): string {
   return composicaoMolecular(mol)
     .map((i) => (i.quantidade > 1 ? `${i.simbolo}${i.quantidade}` : i.simbolo))
@@ -334,4 +336,81 @@ export function formulaEmTexto(mol: Molecula): string {
 /** g/mol */
 export function massaMolar(mol: Molecula): number {
   return mol.atomos.reduce((soma, a) => soma + ELEMENTOS[a.elemento].massaAtomica, 0);
+}
+
+/** Fórmula contando também os H que faltam para completar as valências (hidrogênios implícitos). */
+export function composicaoComHImplicitos(mol: Molecula): ItemComposicao[] {
+  const faltantes = resumirValencias(mol).hidrogeniosFaltantes;
+  if (faltantes === 0) return composicaoMolecular(mol);
+  const contagem = new Map(composicaoMolecular(mol).map((i) => [i.simbolo, i.quantidade]));
+  contagem.set('H', (contagem.get('H') ?? 0) + faltantes);
+  return ordenarHill(contagem);
+}
+
+export function formulaComHImplicitos(mol: Molecula): string {
+  return composicaoComHImplicitos(mol)
+    .map((i) => (i.quantidade > 1 ? `${i.simbolo}${i.quantidade}` : i.simbolo))
+    .join('');
+}
+
+/** Massa molar contando os H implícitos. */
+export function massaMolarComHImplicitos(mol: Molecula): number {
+  return massaMolar(mol) + resumirValencias(mol).hidrogeniosFaltantes * ELEMENTOS['H'].massaAtomica;
+}
+
+/** Texto que identifica a topologia (elementos e ligações); ignora posições 2D. */
+export function assinaturaTopologia(mol: Molecula): string {
+  const atomos = [...mol.atomos].sort((a, b) => a.id - b.id).map((a) => `${a.id}${a.elemento}`);
+  const ligacoes = [...mol.ligacoes]
+    .map((l) => `${Math.min(l.a, l.b)}-${Math.max(l.a, l.b)}:${l.ordem}`)
+    .sort();
+  return `${atomos.join(',')}|${ligacoes.join(',')}`;
+}
+
+/** Hidrogênios terminais ligados a átomos que não são H (os que a notação esquelética esconde). */
+export function hidrogenioTerminalDe(mol: Molecula, idH: number): Atomo | undefined {
+  const viz = vizinhosDoAtomo(mol, idH);
+  return viz.length === 1 && viz[0].atomo.elemento !== 'H' ? viz[0].atomo : undefined;
+}
+
+/**
+ * Anéis da molécula: para cada ligação, o menor ciclo que a contém (busca em largura).
+ * Cada anel vem como lista ordenada de ids de átomos.
+ */
+export function encontrarAneis(mol: Molecula): number[][] {
+  const adj = new Map<number, number[]>();
+  for (const a of mol.atomos) adj.set(a.id, []);
+  for (const l of mol.ligacoes) {
+    adj.get(l.a)?.push(l.b);
+    adj.get(l.b)?.push(l.a);
+  }
+  const vistos = new Set<string>();
+  const aneis: number[][] = [];
+  for (const l of mol.ligacoes) {
+    // menor caminho de l.a até l.b sem usar a própria ligação
+    const pai = new Map<number, number>([[l.a, -1]]);
+    const fila = [l.a];
+    let achou = false;
+    for (let k = 0; k < fila.length && !achou; k++) {
+      const u = fila[k];
+      for (const v of adj.get(u) ?? []) {
+        if (u === l.a && v === l.b) continue;
+        if (pai.has(v)) continue;
+        pai.set(v, u);
+        if (v === l.b) {
+          achou = true;
+          break;
+        }
+        fila.push(v);
+      }
+    }
+    if (!achou) continue;
+    const caminho: number[] = [];
+    for (let v = l.b; v !== -1; v = pai.get(v)!) caminho.push(v);
+    const chave = [...caminho].sort((x, y) => x - y).join(',');
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    aneis.push(caminho);
+  }
+  return aneis;
 }
