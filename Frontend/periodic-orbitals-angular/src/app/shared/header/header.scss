@@ -36,6 +36,13 @@ form > mat-form-field {
     color: #233970;
     font-weight: bold;
   }
+
+  .search-option-description {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .mdc-text-field {
     border-radius: 5px;
     background: #D9E3FC!important;

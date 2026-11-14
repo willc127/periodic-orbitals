@@ -1,7 +1,13 @@
-<app-header (viewChanged)="onViewChange($event)"></app-header>
+<app-header
+  [elements]="elements()"
+  (viewChanged)="onViewChange($event)"
+  (elementSelected)="onElementSelected($event)"
+></app-header>
 <div class="container">
   @if (activeView() === "padrao") {
-    <app-periodic-table></app-periodic-table>
+    <app-periodic-table
+      (elementsLoaded)="elements.set($event)"
+    ></app-periodic-table>
   } @else if (activeView() === "molecula") {
     <!-- Atualizar para o componente que constrói moléculas inorgânicas -->
     <app-construtor-moleculas></app-construtor-moleculas>

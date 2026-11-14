@@ -6,7 +6,7 @@
   <app-button-toggle-principal
     (viewChanged)="viewChanged.emit($event)"
   ></app-button-toggle-principal>
-  <form class="campo-busca">
+  <form class="campo-busca" (submit)="$event.preventDefault()">
     <mat-form-field>
       <mat-label>Pesquisa</mat-label>
       <input
@@ -16,9 +16,29 @@
         [formControl]="myControl"
         [matAutocomplete]="auto"
       />
-      <mat-autocomplete autoActiveFirstOption #auto="matAutocomplete">
-        @for (option of filteredOptions | async; track option) {
-          <mat-option [value]="option">{{ option }}</mat-option>
+      <mat-autocomplete
+        autoActiveFirstOption
+        #auto="matAutocomplete"
+        [displayWith]="displayElement"
+        (optionSelected)="onOptionSelected($event.option.value)"
+      >
+        @for (option of filteredOptions(); track option.simbolo) {
+          @let preview = getOptionPreview(option);
+          <mat-option [value]="option">
+            <i>{{ option.nome }} ({{ option.simbolo }}) : </i>
+            @if (preview) {
+              <span class="search-option-description">
+                @if (preview.startsWithEllipsis) {
+                  ...
+                }
+                {{ preview.before }}<strong>{{ preview.match }}</strong>
+                {{ preview.after }}
+                @if (preview.endsWithEllipsis) {
+                  ...
+                }
+              </span>
+            }
+          </mat-option>
         }
       </mat-autocomplete>
     </mat-form-field>

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { TemperatureSelector } from './temperature-selector';
+import { TemperatureSelector } from './temperature-selector.component';
 
 describe('TemperatureSelector', () => {
   let component: TemperatureSelector;

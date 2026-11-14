@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { ButtonToggle } from './button-toggle-modal.component';
+import { ButtonToggleModal } from './button-toggle-modal.component';
 
-describe('ButtonToggle', () => {
-  let component: ButtonToggle;
-  let fixture: ComponentFixture<ButtonToggle>;
+describe('ButtonToggleModal', () => {
+  let component: ButtonToggleModal;
+  let fixture: ComponentFixture<ButtonToggleModal>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ButtonToggle],
+      imports: [ButtonToggleModal],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(ButtonToggle);
+    fixture = TestBed.createComponent(ButtonToggleModal);
     component = fixture.componentInstance;
     fixture.detectChanges();
   });

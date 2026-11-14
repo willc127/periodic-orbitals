@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, OnInit, CUSTOM_ELEMENTS_SCHEMA, signal, inject } from '@angular/core';
+import { AfterViewInit, Component, OnInit, CUSTOM_ELEMENTS_SCHEMA, signal, inject, output } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { IElement } from '../../interfaces/IElement';
 import { CommonModule } from '@angular/common';
@@ -24,6 +24,7 @@ type EstadoFisico = 'solido' | 'liquido' | 'gasoso' | 'desconhecido';
 })
 export class PeriodicTable implements OnInit, AfterViewInit {
   elements: IElement[] = [];
+  readonly elementsLoaded = output<IElement[]>();
   categoriaEmDestaque = signal<string | null>(null);
 
   // ── Signal de estado de carregamento ──────────────────────
@@ -84,7 +85,9 @@ export class PeriodicTable implements OnInit, AfterViewInit {
     this.loading.set(true);
     this.elementService.obterDados().subscribe({
       next: (data: IElement[]) => {
-        this.elements = this.mapearDados(data);
+        const elements = this.mapearDados(data);
+        this.elementsLoaded.emit(elements);
+        this.elements = elements;
         this.elements.push(this.bloco_vazio_lantanideo);
         this.elements.push(this.bloco_vazio_actinideo);
       },

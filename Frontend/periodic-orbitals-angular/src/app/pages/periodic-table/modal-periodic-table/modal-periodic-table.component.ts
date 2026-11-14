@@ -35,7 +35,7 @@ import type { IElement } from '../../../interfaces/IElement';
   ],
 })
 export class ModalPeriodicTable {
-  selectedView = signal('propriedades');
+  selectedView = signal('descricao');
   readonly orbitalSelecionado = signal<OrbitalDef>(ORBITALS[0]);
 
   constructor(

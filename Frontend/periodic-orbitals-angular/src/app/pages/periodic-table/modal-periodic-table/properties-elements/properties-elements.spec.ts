@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 
-import { PropertiesElements } from './properties-elements';
+import { PropertiesElements } from './properties-elements.component';
 
 describe('PropertiesElements', () => {
   let component: PropertiesElements;
@@ -8,7 +9,8 @@ describe('PropertiesElements', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PropertiesElements]
+      imports: [PropertiesElements],
+      providers: [{ provide: MAT_DIALOG_DATA, useValue: {} }],
     })
     .compileComponents();
 
