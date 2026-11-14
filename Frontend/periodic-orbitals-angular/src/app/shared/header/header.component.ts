@@ -16,6 +16,7 @@ import type { IElement } from '../../interfaces/IElement';
 import { filter, startWith } from 'rxjs';
 
 interface SearchPreview {
+  fieldLabel: string | null;
   before: string;
   match: string;
   after: string;
@@ -60,26 +61,38 @@ export class Header {
     typeof value === 'string'
       ? value
       : value
-        ? this.findElementMatch(value, this.searchValue())
+        ? this.getOptionPreview(value)?.match ?? ''
         : '';
 
   onOptionSelected(element: IElement): void {
-    const matchedText = this.findElementMatch(element, this.searchValue());
+    const matchedText = this.getOptionPreview(element)?.match ?? '';
     this.myControl.setValue(matchedText);
     this.elementSelected.emit(element);
   }
 
   getOptionPreview(element: IElement): SearchPreview | null {
     const query = this.searchValue().trim();
-    const description = element.descricao ?? '';
-    const descriptionRange = this.findMatchRange(description, query);
-    const text = descriptionRange ? description : element.nome;
-    const range = descriptionRange ?? this.findMatchRange(element.nome, query);
+    const fields: { label: string | null; value: string }[] = [
+      { label: null, value: element.simbolo },
+      { label: null, value: element.nome },
+      { label: 'Descobridor', value: element.descobridor },
+      { label: 'Local de Descoberta', value: element.localDescoberta },
+      { label: 'Número CAS', value: element.CAS },
+      { label: null, value: element.descricao ?? '' },
+      { label: 'Usos', value: element.usos },
+      { label: 'Classe Geoquímica', value: element.classeGeoquimica },
+      { label: 'Origem do nome', value: element.origemNome },
+      { label: 'Fontes', value: element.fontes },
+    ];
+    const matchedField = fields
+      .map((field) => ({
+        ...field,
+        range: this.findMatchRange(field.value, query),
+      }))
+      .find((field) => field.range !== null);
+    if (!matchedField?.range) return null;
 
-    if (!range) {
-      return null;
-    }
-
+    const { value: text, range } = matchedField;
     const words = [...text.matchAll(/\S+/g)];
     const previousWord = words
       .filter((word) => (word.index ?? 0) + word[0].length <= range.start)
@@ -91,6 +104,7 @@ export class Header {
       : range.end;
 
     return {
+      fieldLabel: matchedField.label,
       before: text.slice(start, range.start),
       match: text.slice(range.start, range.end),
       after: text.slice(range.end, end),
@@ -106,21 +120,45 @@ export class Header {
 
     const filterValue = this.normalize(value.trim());
 
-    return this.elements().filter(
-      (element) =>
-        element.numeroAtomico !== null &&
-        (this.normalize(element.nome).includes(filterValue) ||
-          this.normalize(element.descricao ?? '').includes(filterValue)),
-    );
+    return this.elements()
+      .filter(
+        (element) =>
+          element.numeroAtomico !== null &&
+          (this.normalize(element.nome).includes(filterValue) ||
+            this.normalize(element.simbolo).includes(filterValue) ||
+            this.normalize(element.usos).includes(filterValue) ||
+            this.normalize(element.descobridor).includes(filterValue) ||
+            this.normalize(element.localDescoberta).includes(filterValue) ||
+            this.normalize(element.classeGeoquimica).includes(filterValue) ||
+            this.normalize(element.origemNome).includes(filterValue) ||
+            this.normalize(element.fontes).includes(filterValue) ||
+            this.normalize(element.CAS).includes(filterValue) ||
+            this.normalize(element.descricao ?? '').includes(filterValue)),
+      )
+      .sort(
+        (left, right) =>
+          this.getMatchPriority(left, filterValue) -
+          this.getMatchPriority(right, filterValue),
+      );
+  }
+
+  private getMatchPriority(element: IElement, query: string): number {
+    const symbol = this.normalize(element.simbolo);
+    const name = this.normalize(element.nome);
+
+    if (symbol === query) return 0;
+    if (symbol.startsWith(query)) return 1;
+    if (name === query) return 2;
+    if (name.startsWith(query)) return 3;
+    if (name.includes(query)) return 4;
+    return 5;
   }
 
   private normalize(value: string): string {
-    return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  }
-
-  private findMatch(description: string, query: string): string {
-    const range = this.findMatchRange(description, query);
-    return range ? description.slice(range.start, range.end) : '';
+    return value
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
   }
 
   private findMatchRange(
@@ -156,10 +194,7 @@ export class Header {
         originalStart = originalOffset;
       }
 
-      if (
-        normalizedCharacter.length > 0 &&
-        matchEnd <= nextNormalizedOffset
-      ) {
+      if (normalizedCharacter.length > 0 && matchEnd <= nextNormalizedOffset) {
         originalEnd = originalOffset + character.length;
         break;
       }
@@ -173,10 +208,4 @@ export class Header {
       : null;
   }
 
-  private findElementMatch(element: IElement, query: string): string {
-    return (
-      this.findMatch(element.nome, query) ||
-      this.findMatch(element.descricao ?? '', query)
-    );
-  }
 }

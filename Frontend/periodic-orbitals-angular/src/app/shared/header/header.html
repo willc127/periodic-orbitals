@@ -19,15 +19,19 @@
       <mat-autocomplete
         autoActiveFirstOption
         #auto="matAutocomplete"
+        panelClass="search-autocomplete-panel"
         [displayWith]="displayElement"
         (optionSelected)="onOptionSelected($event.option.value)"
       >
         @for (option of filteredOptions(); track option.simbolo) {
           @let preview = getOptionPreview(option);
-          <mat-option [value]="option">
+          <mat-option class="search-option" [value]="option">
             <i>{{ option.nome }} ({{ option.simbolo }}) : </i>
             @if (preview) {
               <span class="search-option-description">
+                @if (preview.fieldLabel) {
+                  <span>{{ preview.fieldLabel }}: </span>
+                }
                 @if (preview.startsWithEllipsis) {
                   ...
                 }
