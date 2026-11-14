@@ -261,6 +261,29 @@ input:focus-visible {
   color: var(--texto);
   font-size: 0.86rem;
   cursor: pointer;
+
+  &:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+}
+
+.spinner {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-right: 0.4rem;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: var(--acento);
+  border-radius: 50%;
+  vertical-align: -0.12rem;
+  animation: girar 0.7s linear infinite;
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .opcao {

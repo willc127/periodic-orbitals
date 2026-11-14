@@ -97,6 +97,12 @@
               </button>
             }
           </div>
+          @if (ferramenta() === 'selecionar') {
+            <p class="legenda">
+              Arraste no vazio para selecionar uma área; Shift + clique adiciona ou remove átomos. Arraste a seleção
+              para movê-la.
+            </p>
+          }
         </section>
 
         <section class="grupo">
@@ -119,6 +125,16 @@
             <input type="checkbox" [checked]="mostrarGrade()" (change)="mostrarGrade.set($any($event.target).checked)" />
             Grade hexagonal
           </label>
+          @if (estilo2d() === 'bolas') {
+            <label class="opcao">
+              <input
+                type="checkbox"
+                [checked]="mostrarSimbolosNasBolas()"
+                (change)="mostrarSimbolosNasBolas.set($any($event.target).checked)"
+              />
+              Símbolos nas bolas
+            </label>
+          }
           <label class="opcao">
             <input type="checkbox" [checked]="encaixarNaGrade()" (change)="encaixarNaGrade.set($any($event.target).checked)" />
             Encaixar átomos na grade
@@ -173,6 +189,14 @@
               Completar com H
             </button>
             <button type="button" (click)="removerH()" [disabled]="vazia()">Remover H</button>
+            <button
+              type="button"
+              (click)="organizarDesenho2D()"
+              [disabled]="vazia()"
+              title="Reorganizar anéis, ligações e ângulos"
+            >
+              Organizar desenho 2D
+            </button>
             <div class="par">
               <button type="button" (click)="desfazer()" [disabled]="!podeDesfazer()" title="Desfazer (Ctrl+Z)">
                 Desfazer
@@ -216,7 +240,20 @@
 
         <section class="grupo">
           <h2>Geometria</h2>
-          <button type="button" class="largo" (click)="otimizar()" [disabled]="vazia()">Otimizar geometria</button>
+          <button
+            type="button"
+            class="largo"
+            (click)="otimizar()"
+            [disabled]="vazia() || otimizandoGeometria()"
+            [attr.aria-busy]="otimizandoGeometria()"
+          >
+            @if (otimizandoGeometria()) {
+              <span class="spinner" aria-hidden="true"></span>
+              Otimizando geometria…
+            } @else {
+              Otimizar geometria
+            }
+          </button>
           <button type="button" class="largo" (click)="restaurarGeometria()" [disabled]="!temGeometriaManual()">
             Voltar à geometria automática
           </button>
@@ -236,6 +273,7 @@
           [elementoSelecionado]="elementoSelecionado()"
           [ordemSelecionada]="ordemSelecionada()"
           [estilo]="estilo2d()"
+          [mostrarSimbolosNasBolas]="mostrarSimbolosNasBolas()"
           [mostrarGrade]="mostrarGrade()"
           [encaixarNaGrade]="encaixarNaGrade()"
           [modelo]="modeloSelecionado()"
@@ -289,11 +327,32 @@
         </div>
       </dl>
 
-      @if (urlPubChem(); as url) {
-        <a class="botao-link" [href]="url" target="_blank" rel="noopener noreferrer">Buscar no PubChem</a>
-      } @else {
-        <button type="button" class="botao-link" disabled>Buscar no PubChem</button>
-      }
+      <section class="grupo">
+        <h2>Buscar no PubChem</h2>
+        <div class="segmentado dois" role="group" aria-label="Tipo de busca no PubChem">
+          <button
+            type="button"
+            [class.ativo]="tipoBuscaPubChem() === 'formula'"
+            [attr.aria-pressed]="tipoBuscaPubChem() === 'formula'"
+            (click)="tipoBuscaPubChem.set('formula')"
+          >
+            Fórmula
+          </button>
+          <button
+            type="button"
+            [class.ativo]="tipoBuscaPubChem() === 'smiles'"
+            [attr.aria-pressed]="tipoBuscaPubChem() === 'smiles'"
+            (click)="tipoBuscaPubChem.set('smiles')"
+          >
+            SMILES
+          </button>
+        </div>
+        @if (urlPubChem(); as url) {
+          <a class="botao-link" [href]="url" target="_blank" rel="noopener noreferrer">Buscar no PubChem</a>
+        } @else {
+          <button type="button" class="botao-link" disabled>Buscar no PubChem</button>
+        }
+      </section>
 
       <section class="grupo">
         <h2>Valências</h2>

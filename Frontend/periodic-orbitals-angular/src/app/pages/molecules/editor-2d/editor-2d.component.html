@@ -67,6 +67,7 @@
     <g
       class="atomo"
       [class.sobre]="a.id === atomoSobre() || a.id === previa()?.alvoId"
+      [class.selecionado]="atomosSelecionados().has(a.id)"
       [attr.transform]="'translate(' + a.x + ' ' + a.y + ')'"
     >
       @if (a.modo === 'bola') {
@@ -91,5 +92,15 @@
       }
       <title>{{ a.dica }}</title>
     </g>
+  }
+
+  @if (previaSelecao(); as area) {
+    <rect
+      class="area-selecao"
+      [attr.x]="area.x"
+      [attr.y]="area.y"
+      [attr.width]="area.largura"
+      [attr.height]="area.altura"
+    />
   }
 </svg>

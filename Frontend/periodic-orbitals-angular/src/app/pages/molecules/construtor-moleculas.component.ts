@@ -5,6 +5,7 @@ import { Editor2dComponent } from './editor-2d/editor-2d.component';
 import { ELEMENTOS, LISTA_ELEMENTOS, SIMBOLOS_BASICOS, corTextoSobre, gradienteCss } from './elementos-molecula';
 import { molDeMolecula, moleculaDeXyz, pdbDeMolecula, xyzDeMolecula } from './formatos.logica';
 import { gerarGeometria3D } from './geometria3d.logica';
+import { organizar2D as calcularLayout2D } from './layout2d.logica';
 import {
   assinaturaTopologia,
   completarHidrogenios,
@@ -34,7 +35,12 @@ import { Visualizador3dComponent } from './visualizador-3d/visualizador-3d.compo
 const TECLAS_ELEMENTO: Readonly<Record<string, SimboloElemento>> = {
   h: 'H', c: 'C', n: 'N', o: 'O', f: 'F', p: 'P', s: 'S', l: 'Cl', b: 'Br', i: 'I',
 };
-const TECLAS_FERRAMENTA: Readonly<Record<string, Ferramenta>> = { d: 'desenhar', m: 'mover', e: 'apagar' };
+const TECLAS_FERRAMENTA: Readonly<Record<string, Ferramenta>> = {
+  d: 'desenhar',
+  v: 'selecionar',
+  m: 'mover',
+  e: 'apagar',
+};
 const LIMITE_HISTORICO = 100;
 const DURACAO_AVISO_MS = 4500;
 const LIMITE_EXTRAS = 8;
@@ -72,15 +78,18 @@ export class ConstrutorMoleculasComponent {
   protected readonly ordemSelecionada = signal<OrdemLigacao>(1);
   protected readonly ferramenta = signal<Ferramenta>('desenhar');
   protected readonly estilo2d = signal<EstiloDesenho2D>('bolas');
+  protected readonly mostrarSimbolosNasBolas = signal(true);
   protected readonly mostrarGrade = signal(false);
   protected readonly encaixarNaGrade = signal(false);
   protected readonly modeloSelecionado = signal<ModeloMolecular | null>(null);
+  protected readonly tipoBuscaPubChem = signal<'formula' | 'smiles'>('formula');
 
   // ---- estado do 3D
   protected readonly estilo = signal<EstiloMolecular>('bola-e-vareta');
   protected readonly mostrarHidrogenios = signal(true);
   private readonly geometriaManual = signal<GeometriaManual | null>(null);
   protected readonly mensagemOtimizacao = signal<string | null>(null);
+  protected readonly otimizandoGeometria = signal(false);
 
   // ---- importação e exportação
   protected readonly smilesEntrada = signal('');
@@ -109,9 +118,11 @@ export class ConstrutorMoleculasComponent {
   protected readonly atomosPesados = computed(() => this.molecula().atomos.filter((a) => a.elemento !== 'H').length);
   protected readonly moleculaComplexa = computed(() => this.atomosPesados() > ATOMOS_PESADOS_COMPLEXA);
 
-  /** Link de busca no PubChem pela fórmula (com os H implícitos contados). */
+  /** Link de busca no PubChem pela fórmula ou pelo SMILES da molécula. */
   protected readonly urlPubChem = computed(() =>
-    this.vazia() ? null : `${URL_PUBCHEM}${encodeURIComponent(this.formula())}`,
+    this.vazia()
+      ? null
+      : `${URL_PUBCHEM}${encodeURIComponent(this.tipoBuscaPubChem() === 'formula' ? this.formula() : this.smiles())}`,
   );
 
   /** No 3D e nas exportações, valências abertas são completadas com hidrogênios. */
@@ -140,6 +151,7 @@ export class ConstrutorMoleculasComponent {
   ];
   protected readonly ferramentas: readonly { valor: Ferramenta; rotulo: string; tecla: string }[] = [
     { valor: 'desenhar', rotulo: 'Desenhar', tecla: 'D' },
+    { valor: 'selecionar', rotulo: 'Selecionar', tecla: 'V' },
     { valor: 'mover', rotulo: 'Mover', tecla: 'M' },
     { valor: 'apagar', rotulo: 'Apagar', tecla: 'E' },
   ];
@@ -221,6 +233,25 @@ export class ConstrutorMoleculasComponent {
     this.transformar(removerHidrogenios);
   }
 
+  protected organizarDesenho2D(): void {
+    const atual = this.molecula();
+    if (atual.atomos.length === 0) return;
+
+    const centro = atual.atomos.reduce(
+      (p, atomo) => ({ x: p.x + atomo.x / atual.atomos.length, y: p.y + atomo.y / atual.atomos.length }),
+      { x: 0, y: 0 },
+    );
+    const organizada = calcularLayout2D(atual);
+    this.transformar(() => ({
+      ...organizada,
+      atomos: organizada.atomos.map((atomo) => ({
+        ...atomo,
+        x: atomo.x + centro.x,
+        y: atomo.y + centro.y,
+      })),
+    }));
+  }
+
   protected limpar(): void {
     this.transformar(() => criarMoleculaVazia());
     this.geometriaManual.set(null);
@@ -251,16 +282,23 @@ export class ConstrutorMoleculasComponent {
 
   // ------------------------------------------------------------ geometria 3D
 
-  protected otimizar(): void {
+  protected async otimizar(): Promise<void> {
     const mol = this.moleculaCompleta();
-    if (mol.atomos.length === 0) return;
-    const resultado = otimizarGeometria(mol, this.geometria());
-    this.geometriaManual.set({ assinatura: assinaturaTopologia(mol), geometria: resultado.geometria });
-    const a = resultado.energiaInicial.toFixed(1);
-    const b = resultado.energiaFinal.toFixed(1);
-    this.mensagemOtimizacao.set(
-      `Energia relativa ${a} → ${b} kcal/mol (campo de força simplificado, ${resultado.iteracoes} passos).`,
-    );
+    if (mol.atomos.length === 0 || this.otimizandoGeometria()) return;
+
+    this.otimizandoGeometria.set(true);
+    try {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const resultado = otimizarGeometria(mol, this.geometria());
+      this.geometriaManual.set({ assinatura: assinaturaTopologia(mol), geometria: resultado.geometria });
+      const a = resultado.energiaInicial.toFixed(1);
+      const b = resultado.energiaFinal.toFixed(1);
+      this.mensagemOtimizacao.set(
+        `Energia relativa ${a} → ${b} kcal/mol (campo de força simplificado, ${resultado.iteracoes} passos).`,
+      );
+    } finally {
+      this.otimizandoGeometria.set(false);
+    }
   }
 
   protected restaurarGeometria(): void {
@@ -372,10 +410,10 @@ export class ConstrutorMoleculasComponent {
       if (this.modo() === '3d') {
         blob = (await this.visualizador()?.capturarPng(this.escalaImagem(), this.fundoImagem())) ?? null;
       } else {
-        const { svg, largura, altura } = cenaParaSvg(construirCena2D(this.molecula(), this.estilo2d()), {
-          fundo: this.fundoImagem(),
-          escala: this.escalaImagem(),
-        });
+        const { svg, largura, altura } = cenaParaSvg(
+          construirCena2D(this.molecula(), this.estilo2d(), this.mostrarSimbolosNasBolas()),
+          { fundo: this.fundoImagem(), escala: this.escalaImagem() },
+        );
         blob = await svgParaPng(svg, largura, altura);
       }
       if (!blob) throw new Error('Imagem vazia.');

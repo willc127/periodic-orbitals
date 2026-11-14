@@ -24,6 +24,9 @@
   &.ferramenta-modelo {
     cursor: copy;
   }
+  &.ferramenta-selecionar {
+    cursor: crosshair;
+  }
   &.ferramenta-mover {
     cursor: grab;
   }
@@ -131,6 +134,20 @@
     stroke: #4fa3e3;
     fill: rgba(79, 163, 227, 0.12);
   }
+  &.selecionado .corpo,
+  &.selecionado .vertice,
+  &.selecionado .rotulo-fundo {
+    stroke: #f0b429;
+    stroke-width: 2.8;
+  }
+}
+
+.area-selecao {
+  fill: rgba(79, 163, 227, 0.16);
+  stroke: #4fa3e3;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

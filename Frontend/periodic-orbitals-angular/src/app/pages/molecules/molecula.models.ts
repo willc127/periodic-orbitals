@@ -40,7 +40,7 @@ export type ResultadoEdicao =
 
 export type ModoVisualizacao = '2d' | '3d';
 export type EstiloMolecular = 'bola-e-vareta' | 'vareta' | 'espaco-preenchido';
-export type Ferramenta = 'desenhar' | 'mover' | 'apagar' | 'modelo';
+export type Ferramenta = 'desenhar' | 'selecionar' | 'mover' | 'apagar' | 'modelo';
 /** Como a molécula é desenhada no editor 2D. */
 export type EstiloDesenho2D = 'bolas' | 'esqueletico';
 

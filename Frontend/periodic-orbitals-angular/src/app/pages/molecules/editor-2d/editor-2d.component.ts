@@ -55,6 +55,20 @@ interface Ponto {
 type Gesto =
   | { readonly tipo: 'ligar'; readonly origemId: number; readonly inicio: Ponto; readonly moveu: boolean }
   | { readonly tipo: 'mover'; readonly atomoId: number; readonly deslocamento: Ponto; readonly moveu: boolean }
+  | {
+      readonly tipo: 'mover-selecao';
+      readonly atomoId: number;
+      readonly inicio: Ponto;
+      readonly origens: ReadonlyMap<number, Ponto>;
+      readonly moveu: boolean;
+    }
+  | {
+      readonly tipo: 'selecionar-area';
+      readonly inicio: Ponto;
+      readonly anteriores: ReadonlySet<number>;
+      readonly moveu: boolean;
+    }
+  | { readonly tipo: 'selecionar-clique' }
   | { readonly tipo: 'vazio'; readonly inicio: Ponto; readonly moveu: boolean };
 
 const TOLERANCIA_LIGACAO = 7;
@@ -74,6 +88,7 @@ export class Editor2dComponent {
   readonly elementoSelecionado = input<SimboloElemento>('C');
   readonly ordemSelecionada = input<OrdemLigacao>(1);
   readonly estilo = input<EstiloDesenho2D>('bolas');
+  readonly mostrarSimbolosNasBolas = input(true);
   readonly mostrarGrade = input(false);
   readonly encaixarNaGrade = input(false);
   readonly modelo = input<ModeloMolecular | null>(null);
@@ -87,6 +102,7 @@ export class Editor2dComponent {
   private readonly svg = viewChild.required<ElementRef<SVGSVGElement>>('svg');
   private readonly gesto = signal<Gesto | null>(null);
   private readonly ponteiro = signal<Ponto | null>(null);
+  protected readonly atomosSelecionados = signal<ReadonlySet<number>>(new Set());
 
   protected readonly raioBola = RAIO_BOLA;
   protected readonly raioAnelAberto = RAIO_ANEL_ABERTO;
@@ -102,7 +118,20 @@ export class Editor2dComponent {
   }));
   private readonly comGradiente = new Set<string>(LISTA_ELEMENTOS.map((e) => e.simbolo));
 
-  protected readonly cena = computed(() => construirCena2D(this.molecula(), this.estilo()));
+  protected readonly cena = computed(() =>
+    construirCena2D(this.molecula(), this.estilo(), this.mostrarSimbolosNasBolas()),
+  );
+  protected readonly previaSelecao = computed(() => {
+    const g = this.gesto();
+    const p = this.ponteiro();
+    if (!g || g.tipo !== 'selecionar-area' || !g.moveu || !p) return null;
+    return {
+      x: Math.min(g.inicio.x, p.x),
+      y: Math.min(g.inicio.y, p.y),
+      largura: Math.abs(p.x - g.inicio.x),
+      altura: Math.abs(p.y - g.inicio.y),
+    };
+  });
 
   protected readonly atomoSobre = computed(() => {
     const p = this.ponteiro();
@@ -194,6 +223,35 @@ export class Editor2dComponent {
       return;
     }
 
+    if (ferramenta === 'selecionar') {
+      if (atomo) {
+        const selecionados = new Set(this.atomosSelecionados());
+        if (e.shiftKey) {
+          if (selecionados.has(atomo.id)) selecionados.delete(atomo.id);
+          else selecionados.add(atomo.id);
+          this.atomosSelecionados.set(selecionados);
+          this.gesto.set({ tipo: 'selecionar-clique' });
+          return;
+        }
+        if (!selecionados.has(atomo.id)) {
+          selecionados.clear();
+          selecionados.add(atomo.id);
+          this.atomosSelecionados.set(selecionados);
+        }
+        const origens = new Map<number, Ponto>();
+        for (const id of selecionados) {
+          const selecionado = mol.atomos.find((a) => a.id === id);
+          if (selecionado) origens.set(id, { x: selecionado.x, y: selecionado.y });
+        }
+        this.gesto.set({ tipo: 'mover-selecao', atomoId: atomo.id, inicio: p, origens, moveu: false });
+      } else {
+        const anteriores = e.shiftKey ? new Set(this.atomosSelecionados()) : new Set<number>();
+        if (!e.shiftKey) this.atomosSelecionados.set(anteriores);
+        this.gesto.set({ tipo: 'selecionar-area', inicio: p, anteriores, moveu: false });
+      }
+      return;
+    }
+
     if (atomo) {
       if (ferramenta === 'apagar') this.confirmar(removerAtomo(mol, atomo.id));
       else if (ferramenta === 'mover') {
@@ -223,6 +281,52 @@ export class Editor2dComponent {
     this.ponteiro.set(p);
     const g = this.gesto();
     if (!g) return;
+    if (g.tipo === 'selecionar-clique') return;
+
+    if (g.tipo === 'selecionar-area') {
+      const moveu = g.moveu || Math.hypot(p.x - g.inicio.x, p.y - g.inicio.y) > LIMIAR_ARRASTO;
+      if (moveu) {
+        const x1 = Math.min(g.inicio.x, p.x);
+        const x2 = Math.max(g.inicio.x, p.x);
+        const y1 = Math.min(g.inicio.y, p.y);
+        const y2 = Math.max(g.inicio.y, p.y);
+        const selecionados = new Set(g.anteriores);
+        for (const a of this.cena().atomos) {
+          if (a.x >= x1 && a.x <= x2 && a.y >= y1 && a.y <= y2) selecionados.add(a.id);
+        }
+        this.atomosSelecionados.set(selecionados);
+        if (!g.moveu) this.gesto.set({ ...g, moveu: true });
+      }
+      return;
+    }
+
+    if (g.tipo === 'mover-selecao') {
+      const moveu = g.moveu || Math.hypot(p.x - g.inicio.x, p.y - g.inicio.y) > LIMIAR_ARRASTO;
+      if (!moveu) return;
+      if (!g.moveu) {
+        this.inicioEdicao.emit();
+        this.gesto.set({ ...g, moveu: true });
+      }
+      const origem = g.origens.get(g.atomoId);
+      if (!origem) return;
+      let dx = p.x - g.inicio.x;
+      let dy = p.y - g.inicio.y;
+      if (this.encaixarNaGrade()) {
+        const alvo = verticeMaisProximo({ x: origem.x + dx, y: origem.y + dy });
+        dx = alvo.x - origem.x;
+        dy = alvo.y - origem.y;
+      }
+      const origens = g.origens;
+      const mol = this.molecula();
+      this.moleculaChange.emit({
+        ...mol,
+        atomos: mol.atomos.map((a) => {
+          const inicial = origens.get(a.id);
+          return inicial ? { ...a, x: inicial.x + dx, y: inicial.y + dy } : a;
+        }),
+      });
+      return;
+    }
 
     if (g.tipo === 'mover') {
       if (!g.moveu) {
@@ -240,8 +344,11 @@ export class Editor2dComponent {
   }
 
   protected aoSoltar(e: PointerEvent): void {
+    const gesto = this.gesto();
+    if (gesto?.tipo === 'selecionar-area' || gesto?.tipo === 'mover-selecao') this.aoMover(e);
     const g = this.gesto();
     this.gesto.set(null);
+    if (g?.tipo === 'selecionar-clique' || g?.tipo === 'mover-selecao' || g?.tipo === 'selecionar-area') return;
     if (!g || g.tipo === 'mover') return;
     const p = this.ponto(e);
     const mol = this.molecula();

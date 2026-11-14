@@ -58,7 +58,11 @@ const ESPACO_LINHAS: Readonly<Record<OrdemLigacao, readonly number[]>> = {
  * hidrogênios ligados a outros átomos somem (viram parte do rótulo, como em OH ou NH₂) e só
  * os demais elementos aparecem com o símbolo.
  */
-export function construirCena2D(mol: Molecula, estilo: EstiloDesenho2D): Cena2D {
+export function construirCena2D(
+  mol: Molecula,
+  estilo: EstiloDesenho2D,
+  mostrarSimbolosNasBolas = true,
+): Cena2D {
   const esqueletico = estilo === 'esqueletico';
   const escondidos = new Set<number>();
   if (esqueletico) {
@@ -84,7 +88,7 @@ export function construirCena2D(mol: Molecula, estilo: EstiloDesenho2D): Cena2D 
         cor: dados.cor,
         corTexto: corTextoSobre(dados.cor),
         modo: 'bola',
-        rotulo: [{ texto: a.elemento, dx: 0, ancora: 'middle' }],
+        rotulo: mostrarSimbolosNasBolas ? [{ texto: a.elemento, dx: 0, ancora: 'middle' as const }] : [],
         aberta,
         raioClique: RAIO_BOLA,
         dica: aberta > 0 ? `${dados.nome}: faltam ${aberta} ligação(ões) para completar a valência.` : dados.nome,
@@ -281,4 +285,3 @@ export function atomoDaCenaEm(cena: Cena2D, x: number, y: number, ignorarId?: nu
   }
   return melhor;
 }
-
