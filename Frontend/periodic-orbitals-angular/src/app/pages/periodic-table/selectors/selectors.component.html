@@ -1,29 +1,23 @@
-<div class="selectors__esquerda">
-  @for (elem of listaEsquerda; track elem) {
-    <button class="button-selector"
-    [style.border-color]="elem.cor"
-    (mouseenter)="hoverCategoria.emit(elem.classe)"
-    (mouseleave)="hoverCategoria.emit(null)"
-    mat-flat-button>
-<span class="dot" [style.background-color]="elem.cor"></span>
-{{ elem.tipo }}
-</button>
-  }
-</div>
+<div class="selectors">
+  <section class="category-selector" aria-labelledby="category-selector-title">
+    <h2 id="category-selector-title">Famílias dos elementos</h2>
+    <div class="category-selector__options">
+      @for (elem of categorias; track elem.classe) {
+        <button
+          type="button"
+          class="button-selector"
+          [style.border-color]="elem.cor"
+          (mouseenter)="hoverCategoria.emit(elem.classe)"
+          (mouseleave)="hoverCategoria.emit(null)"
+          mat-flat-button
+        >
+          <span class="dot" [style.background-color]="elem.cor"></span>
+          {{ elem.tipo }}
+        </button>
+      }
+    </div>
+  </section>
 
-<div class="selectors__direita">
-  @for (elem of listaDireita; track elem) {
-    <button class="button-selector"
-    [style.border-color]="elem.cor"
-    (mouseenter)="hoverCategoria.emit(elem.classe)"
-    (mouseleave)="hoverCategoria.emit(null)"
-    mat-flat-button>
-
-        <span class="dot" [style.background-color]="elem.cor"></span>
-        {{ elem.tipo }}
-
-    </button>
-  }
-</div>
-
-<app-temperature-selector class="temperatura__selector"></app-temperature-selector>
+  <app-temperature-selector
+    class="selectors__temperatura"
+  ></app-temperature-selector>

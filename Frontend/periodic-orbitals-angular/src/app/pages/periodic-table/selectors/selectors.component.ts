@@ -11,15 +11,12 @@ import { TemperatureSelector } from './temperature-selector/temperature-selector
 export class SelectorsComponent {
   hoverCategoria = output<string | null>();
 
-  listaEsquerda = [
+  categorias = [
     { tipo: 'Metal alcalino', cor: '#FF8439', classe: 'Alkali-Metal' },
     { tipo: 'Metal alcalino-terroso', cor: '#FFD400', classe: 'Alkaline-Earth-Metal' },
     { tipo: 'Metal de transição', cor: '#354782', classe: 'Transition-Metal' },
     { tipo: 'Lantanídeos', cor: '#AA6B30', classe: 'Lanthanide' },
     { tipo: 'Actinídeos', cor: '#ACFF8B', classe: 'Actinide' },
-  ];
-  
-  listaDireita = [
     { tipo: 'Semimetal', cor: '#1F7063', classe: 'Metalloid' },
     { tipo: 'Metal de pós-transição', cor: '#3DDED6', classe: 'Poor-Metal' },
     { tipo: 'Não-metal', cor: '#888529', classe: 'Nonmetal' },

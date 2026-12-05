@@ -27,6 +27,7 @@ import { SERIES_CONFIG } from './scatter-chart.config';
 import { MatIconButton } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { getElementsDataUrl } from '../../../../core/api-urls';
 
 Chart.register(
   ScatterController,
@@ -57,7 +58,7 @@ export class ScatterChartComponent implements OnDestroy {
   private _chart: Chart | null = null;
 
   private readonly _elements = toSignal(
-    this._http.get<ElementRaw[]>('http://localhost:8000/elements-data'),
+    this._http.get<ElementRaw[]>(getElementsDataUrl()),
     { initialValue: [] as ElementRaw[] },
   );
 

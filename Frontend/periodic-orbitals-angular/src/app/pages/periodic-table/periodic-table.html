@@ -4,54 +4,56 @@
     Carregando dados...
   </div>
 } @else {
-  <div
-    class="periodic-table"
-    [attr.data-destaque-categoria]="categoriaEmDestaque()"
-  >
+  <div class="periodic-table-page">
     <app-selectors (hoverCategoria)="categoriaEmDestaque.set($event)"></app-selectors>
 
-    @for (elem of elements; track elem) {
-      @if (elem.numeroAtomico != null) {
-        <div
-          class="element"
-          [style.gridColumn]="elem.grupo"
-          [style.gridRow]="elem.periodo"
-          [ngClass]="elem.tipo"
-          (click)="abrirModal(elem)"
-        >
-          <strong>
-            {{ elem.simbolo }}
-            @switch (obterEstadoFisico(elem)) {
-              @case ("solido") {
-                <ng-icon name="gameRock" size=".85em" />
+    <div
+      class="periodic-table"
+      [attr.data-destaque-categoria]="categoriaEmDestaque()"
+    >
+      @for (elem of elements; track elem) {
+        @if (elem.numeroAtomico != null) {
+          <div
+            class="element"
+            [style.gridColumn]="elem.grupo"
+            [style.gridRow]="elem.periodo"
+            [ngClass]="elem.tipo"
+            (click)="abrirModal(elem)"
+          >
+            <strong>
+              {{ elem.simbolo }}
+              @switch (obterEstadoFisico(elem)) {
+                @case ("solido") {
+                  <ng-icon name="gameRock" size=".85em" />
+                }
+                @case ("liquido") {
+                  <ng-icon name="gameDrop" size=".85em" />
+                }
+                @case ("gasoso") {
+                  <ng-icon name="gameSteam" size=".85em" />
+                }
+                @case ("desconhecido") {
+                  ?
+                }
               }
-              @case ("liquido") {
-                <ng-icon name="gameDrop" size=".85em" />
-              }
-              @case ("gasoso") {
-                <ng-icon name="gameSteam" size=".85em" />
-              }
-              @case ("desconhecido") {
-                ?
-              }
-            }
-          </strong>
+            </strong>
 
-          <small class="name">{{ elem.nome }}</small>
-          <small class="atomicNumber">{{ elem.numeroAtomico }}</small>
-        </div>
-      } @else {
-        <div
-          class="element"
-          [style.gridColumn]="elem.grupo"
-          [style.gridRow]="elem.periodo"
-          [ngClass]="elem.tipo"
-        >
-          <strong>{{ elem.simbolo }}</strong>
-          <small class="name">{{ elem.nome }}</small>
-          <small class="atomicNumber">{{ elem.numeroAtomico }}</small>
-        </div>
+            <small class="name">{{ elem.nome }}</small>
+            <small class="atomicNumber">{{ elem.numeroAtomico }}</small>
+          </div>
+        } @else {
+          <div
+            class="element"
+            [style.gridColumn]="elem.grupo"
+            [style.gridRow]="elem.periodo"
+            [ngClass]="elem.tipo"
+          >
+            <strong>{{ elem.simbolo }}</strong>
+            <small class="name">{{ elem.nome }}</small>
+            <small class="atomicNumber">{{ elem.numeroAtomico }}</small>
+          </div>
+        }
       }
-    }
+    </div>
   </div>
 }

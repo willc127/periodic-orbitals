@@ -76,7 +76,10 @@ export class PeriodicTable implements OnInit, AfterViewInit {
       spectral_lines: item.spectral_lines,
       protons: item.protons,
       neutrons: item.neutrons,
-      link_imagem: item.link_image,
+      link_imagem:
+        typeof item.link_image === 'string' && item.link_image.startsWith('/')
+          ? item.link_image.slice(1)
+          : item.link_image,
       link_imagem_fonte: item.link_image_source,
     }));
   }
